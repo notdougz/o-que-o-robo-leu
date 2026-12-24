@@ -107,6 +107,8 @@ describe('reescrever', () => {
 
   it('não mexe no que já conta o que a pessoa fez', () => {
     expect(nova('Reduzi o atraso das entregas de 11% para 4%')).toBeUndefined();
+    expect(nova('Treino os vendedores novos na primeira semana')).toBeUndefined();
+    expect(nova('Cadastro clientes no sistema')).toBeUndefined();
     expect(nova('Criei o módulo de entregas usado por 230 lojas')).toBeUndefined();
   });
 

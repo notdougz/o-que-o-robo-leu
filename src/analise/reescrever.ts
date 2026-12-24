@@ -1,6 +1,6 @@
 import type { Parte } from '../leitura/tipos';
 import { separar } from './frases';
-import { ehInfinitivo, ehPassado, ficaPronto, noPassado, pedeFiz, trazerParaHoje, verboDoNome } from './verbos';
+import { ehInfinitivo, ehPassado, ficaPronto, noPassado, noPresente, pedeFiz, trazerParaHoje, verboDoNome } from './verbos';
 
 export interface Troca {
   partes: Parte[];
@@ -80,6 +80,8 @@ function comecarComVerbo(texto: string, tempo: Tempo): string | undefined {
     if (p && objeto && /^(de|do|da|dos|das|a|ao|à|aos|às)$/.test(p))
       return `${juntos} ${ARTIGO[p]}${soltarEmendas(restoDaFrase(objeto, tempo))}`;
     if (p && /^(com|em|no|na|nos|nas|para|por|via|pelo|pela|junto)$/.test(p)) return `${juntos} ${restoDaFrase(resto, tempo)}`;
+    // "Treino os vendedores" e "cadastro clientes" já são verbos: a pessoa escreveu do jeito certo.
+    if (noPresente(verboDoNome(primeira)!) === primeira.toLowerCase()) return undefined;
     // "Atendimento telefônico": o verbo não aceita o adjetivo, então a tarefa fica inteira.
     return `${tempo('fazer')} ${minuscula(texto)}`;
   }
