@@ -211,9 +211,46 @@ h1 {
 .rastro {
   fill: none;
   stroke: var(--robo);
-  stroke-width: 1.9;
+  stroke-width: 0.9;
   stroke-linejoin: round;
+  opacity: 0.4;
   transition: opacity 0.2s;
+}
+
+.lida {
+  stroke: var(--robo);
+  stroke-width: 2.4;
+  transition: opacity 0.2s;
+}
+
+.sumido {
+  fill: none;
+  stroke: var(--amarelo);
+  stroke-width: 1.8;
+}
+
+.etiqueta {
+  fill: var(--amarelo);
+}
+
+.sumiu {
+  fill: var(--tinta);
+  font: 750 14px var(--texto);
+  text-anchor: middle;
+}
+
+.sumidos {
+  animation: aparecer 0.35s;
+}
+
+.lendo .sumidos {
+  visibility: hidden;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
 }
 
 .olho {
@@ -229,7 +266,9 @@ h1 {
   stroke-width: 1.6;
 }
 
-.com-marca .rastro {
+.com-marca .rastro,
+.com-marca .lida,
+.com-marca .sumidos {
   opacity: 0.22;
 }
 
@@ -523,13 +562,30 @@ h2 {
     max-width: none;
   }
 
-  /* No exemplo, o robô lendo aparece antes do currículo inteiro. */
+  /* A graça está no que o robô entendeu: no celular ele fala logo depois do botão, antes do currículo. */
+  .robo {
+    order: 1;
+  }
+
+  .folha {
+    order: 2;
+  }
+
   .paginas {
     min-height: 0;
   }
 
+  .cara {
+    width: 4.6rem;
+  }
+
+  .balao {
+    margin-bottom: 1rem;
+  }
+
   .lido {
-    height: 17rem;
+    height: 9.4rem;
+    overscroll-behavior: auto;
   }
 
   .explica,
