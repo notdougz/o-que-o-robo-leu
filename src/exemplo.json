@@ -1,0 +1,307 @@
+{
+  "paginas": [
+    {
+      "largura": 595,
+      "altura": 842
+    }
+  ],
+  "trechos": [
+    {
+      "texto": "I D I O M A S",
+      "pagina": 0,
+      "x": 28,
+      "y": 631.39,
+      "largura": 77.12,
+      "altura": 10.5
+    },
+    {
+      "texto": "Inglês intermediário",
+      "pagina": 0,
+      "x": 28,
+      "y": 654.62,
+      "largura": 89.7,
+      "altura": 9
+    },
+    {
+      "texto": "Espanhol básico",
+      "pagina": 0,
+      "x": 28,
+      "y": 670.62,
+      "largura": 73.68,
+      "altura": 9
+    },
+    {
+      "texto": "H A B I L I D A D E S",
+      "pagina": 0,
+      "x": 28,
+      "y": 411.39,
+      "largura": 120.68,
+      "altura": 10.5
+    },
+    {
+      "texto": "Excel avançado",
+      "pagina": 0,
+      "x": 28,
+      "y": 436.62,
+      "largura": 70.96,
+      "altura": 9
+    },
+    {
+      "texto": "Power BI",
+      "pagina": 0,
+      "x": 28,
+      "y": 464.62,
+      "largura": 37.42,
+      "altura": 9
+    },
+    {
+      "texto": "SAP (estoque)",
+      "pagina": 0,
+      "x": 28,
+      "y": 492.62,
+      "largura": 63.87,
+      "altura": 9
+    },
+    {
+      "texto": "Negociação",
+      "pagina": 0,
+      "x": 28,
+      "y": 520.62,
+      "largura": 54.82,
+      "altura": 9
+    },
+    {
+      "texto": "Gestão de equipe",
+      "pagina": 0,
+      "x": 28,
+      "y": 548.62,
+      "largura": 80.17,
+      "altura": 9
+    },
+    {
+      "texto": "Inventário",
+      "pagina": 0,
+      "x": 28,
+      "y": 576.62,
+      "largura": 45.05,
+      "altura": 9
+    },
+    {
+      "texto": "2017 a 2019",
+      "pagina": 0,
+      "x": 228,
+      "y": 553.03,
+      "largura": 47,
+      "altura": 8.5
+    },
+    {
+      "texto": "Recebimento e conferência de mercadorias.",
+      "pagina": 0,
+      "x": 228,
+      "y": 586.62,
+      "largura": 199.58,
+      "altura": 9
+    },
+    {
+      "texto": "Inventário mensal de 4 mil itens.",
+      "pagina": 0,
+      "x": 228,
+      "y": 600.62,
+      "largura": 143.2,
+      "altura": 9
+    },
+    {
+      "texto": "Mercado Bom Dia",
+      "pagina": 0,
+      "x": 228,
+      "y": 569.62,
+      "largura": 80.59,
+      "altura": 9
+    },
+    {
+      "texto": "Auxiliar de estoque",
+      "pagina": 0,
+      "x": 320,
+      "y": 550.98,
+      "largura": 108.86,
+      "altura": 11
+    },
+    {
+      "texto": "2022 a 2026",
+      "pagina": 0,
+      "x": 228,
+      "y": 293.03,
+      "largura": 51.06,
+      "altura": 8.5
+    },
+    {
+      "texto": "Equipe de 14 pessoas em dois turnos.",
+      "pagina": 0,
+      "x": 228,
+      "y": 326.62,
+      "largura": 165.11,
+      "altura": 9
+    },
+    {
+      "texto": "Reduziu o atraso das entregas de 11% para 4%.",
+      "pagina": 0,
+      "x": 228,
+      "y": 340.62,
+      "largura": 204.34,
+      "altura": 9
+    },
+    {
+      "texto": "Implantou o roteiro digital da frota.",
+      "pagina": 0,
+      "x": 228,
+      "y": 354.62,
+      "largura": 155.53,
+      "altura": 9
+    },
+    {
+      "texto": "Transportes Serra Azul",
+      "pagina": 0,
+      "x": 228,
+      "y": 309.62,
+      "largura": 101.7,
+      "altura": 9
+    },
+    {
+      "texto": "Coordenadora de logística",
+      "pagina": 0,
+      "x": 320,
+      "y": 290.98,
+      "largura": 151.02,
+      "altura": 11
+    },
+    {
+      "texto": "E X P E R I Ê N C I A",
+      "pagina": 0,
+      "x": 228,
+      "y": 259.39,
+      "largura": 119.78,
+      "altura": 10.5
+    },
+    {
+      "texto": "2019 a 2022",
+      "pagina": 0,
+      "x": 228,
+      "y": 425.03,
+      "largura": 49.07,
+      "altura": 8.5
+    },
+    {
+      "texto": "Controle de 6 mil itens no SAP.",
+      "pagina": 0,
+      "x": 228,
+      "y": 458.62,
+      "largura": 134.12,
+      "altura": 9
+    },
+    {
+      "texto": "Negociação de frete com 20 transportadoras.",
+      "pagina": 0,
+      "x": 228,
+      "y": 472.62,
+      "largura": 205.05,
+      "altura": 9
+    },
+    {
+      "texto": "Painel de entregas no Power BI.",
+      "pagina": 0,
+      "x": 228,
+      "y": 486.62,
+      "largura": 138.26,
+      "altura": 9
+    },
+    {
+      "texto": "Distribuidora Vale Verde",
+      "pagina": 0,
+      "x": 228,
+      "y": 441.62,
+      "largura": 110.33,
+      "altura": 9
+    },
+    {
+      "texto": "Analista de logística",
+      "pagina": 0,
+      "x": 320,
+      "y": 422.98,
+      "largura": 115.69,
+      "altura": 11
+    },
+    {
+      "texto": "C O N T A T O",
+      "pagina": 0,
+      "x": 28,
+      "y": 241.39,
+      "largura": 83.75,
+      "altura": 10.5
+    },
+    {
+      "texto": "Guarulhos, SP",
+      "pagina": 0,
+      "x": 28,
+      "y": 308.62,
+      "largura": 61.07,
+      "altura": 9
+    },
+    {
+      "texto": "F O R M A Ç Ã O",
+      "pagina": 0,
+      "x": 228,
+      "y": 659.39,
+      "largura": 98.61,
+      "altura": 10.5
+    },
+    {
+      "texto": "Tecnologia em Logística",
+      "pagina": 0,
+      "x": 228,
+      "y": 683.8,
+      "largura": 122.38,
+      "altura": 10
+    },
+    {
+      "texto": "Faculdade Central de Guarulhos, 2018",
+      "pagina": 0,
+      "x": 228,
+      "y": 700.62,
+      "largura": 168.36,
+      "altura": 9
+    },
+    {
+      "texto": "Marina Duarte",
+      "pagina": 0,
+      "x": 228,
+      "y": 67.4,
+      "largura": 222.45,
+      "altura": 30
+    },
+    {
+      "texto": "Coordenadora de logística",
+      "pagina": 0,
+      "x": 228,
+      "y": 105.34,
+      "largura": 174.92,
+      "altura": 13
+    },
+    {
+      "texto": "Nove anos organizando estoque, frota e gente.",
+      "pagina": 0,
+      "x": 228,
+      "y": 152.21,
+      "largura": 220.29,
+      "altura": 9.5
+    },
+    {
+      "texto": "Procuro uma operação grande para deixar mais simples.",
+      "pagina": 0,
+      "x": 228,
+      "y": 167.21,
+      "largura": 270.17,
+      "altura": 9.5
+    }
+  ],
+  "links": []
+}

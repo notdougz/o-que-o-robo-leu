@@ -1,9 +1,9 @@
 import '@fontsource-variable/gabarito';
 import '@fontsource/dm-mono/latin-400.css';
+import exemplo from './exemplo.json';
 import { linhaPorLinha } from './leitura/juntar';
 import { acharProblemas } from './leitura/problemas';
-import type { CurriculoAberto } from './leitura/pdf';
-import type { Problema, Trecho } from './leitura/tipos';
+import type { Leitura, Problema, Trecho } from './leitura/tipos';
 import { Caminho } from './ui/caminho';
 
 const achar = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,14 +23,23 @@ const soltar = achar('soltar');
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 const textoInicial = { titulo: titulo.textContent!, resumo: resumo.textContent!, legenda: legenda.textContent! };
 
-let aberto: CurriculoAberto | undefined;
+/** Um currículo já lido: o texto, o desenho das páginas e o que o desenho não mostra. */
+interface Lido {
+  leitura: Leitura;
+  desenhos: (HTMLCanvasElement | HTMLImageElement)[];
+  invisiveis: Trecho[];
+  totalDePaginas: number;
+}
+
+let leituraAtual: Leitura | undefined;
 let caminho: Caminho | undefined;
 let rodada = 0;
+let animacao = 0;
 
 const carregarLeitor = () => import('./leitura/pdf');
 
 function emOrdem(): Trecho[] {
-  const trechos = aberto?.leitura.trechos ?? [];
+  const trechos = leituraAtual?.trechos ?? [];
   const modo = document.querySelector<HTMLInputElement>('input[name=modo]:checked')?.value;
   return modo === 'linha' ? linhaPorLinha(trechos) : trechos;
 }
@@ -41,7 +50,7 @@ function cumprimentar(trecho: Trecho | undefined) {
 }
 
 async function ler(animar: boolean) {
-  if (!aberto || !caminho) return;
+  if (!leituraAtual || !caminho) return;
   const trechos = emOrdem();
   const itens = trechos.map((trecho) => {
     const item = document.createElement('li');
@@ -62,7 +71,7 @@ async function ler(animar: boolean) {
   const anda = animar && !semMovimento.matches && trechos.length > 0;
   cena.classList.toggle('lendo', anda);
   if (anda) for (const item of itens) item.classList.add('por-ler');
-  const minhaRodada = rodada;
+  const minhaVez = ++animacao;
   await caminho.andar(anda ? Math.min(5000, 900 + trechos.length * 70) : 0, (trecho) => {
     const item = itemDo.get(trecho);
     item?.classList.remove('por-ler');
@@ -71,7 +80,7 @@ async function ler(animar: boolean) {
       if (sobra > lido.scrollTop) lido.scrollTop = sobra;
     }
   });
-  if (minhaRodada !== rodada) return;
+  if (minhaVez !== animacao) return;
   cena.classList.remove('lendo');
   // Volta ao começo: é nas primeiras linhas que se vê o estrago.
   if (anda) lido.scrollTo({ top: 0, behavior: 'smooth' });
@@ -112,40 +121,41 @@ function mostrar(problema: Problema) {
   achar('folha').scrollIntoView({ block: 'nearest', behavior: semMovimento.matches ? 'auto' : 'smooth' });
 }
 
-async function abrir(dados: ArrayBuffer, deExemplo: boolean) {
-  const minhaRodada = ++rodada;
+async function lerPdf(dados: ArrayBuffer): Promise<Lido> {
   const { abrirPdf, acharInvisiveis } = await carregarLeitor();
-  const novo = await abrirPdf(dados);
-  if (minhaRodada !== rodada) return novo.fechar();
+  const pdf = await abrirPdf(dados);
+  try {
+    const { leitura, totalDePaginas } = pdf;
+    const larguraNaTela = Math.min(900, Math.max(360, paginas.clientWidth)) * Math.min(2, devicePixelRatio || 1);
+    const invisiveis: Trecho[] = [];
+    const desenhos = await Promise.all(
+      leitura.paginas.map(async (pagina, i) => {
+        const canvas = document.createElement('canvas');
+        await pdf.desenhar(i, canvas, larguraNaTela);
+        const daPagina = leitura.trechos.filter((t) => t.pagina === i);
+        invisiveis.push(...acharInvisiveis(daPagina, canvas, pagina.largura));
+        return canvas;
+      }),
+    );
+    return { leitura, desenhos, invisiveis, totalDePaginas };
+  } finally {
+    pdf.fechar();
+  }
+}
 
-  const { leitura } = novo;
+function colocar({ leitura, desenhos, invisiveis, totalDePaginas }: Lido, deExemplo: boolean) {
+  caminho?.parar();
   const novoCaminho = new Caminho(leitura.paginas);
-  const larguraNaTela = Math.min(900, Math.max(360, paginas.clientWidth)) * Math.min(2, devicePixelRatio || 1);
-  const invisiveis: Trecho[] = [];
-  const folhas = await Promise.all(
-    leitura.paginas.map(async (pagina, i) => {
-      const canvas = document.createElement('canvas');
-      await novo.desenhar(i, canvas, larguraNaTela);
-      invisiveis.push(
-        ...acharInvisiveis(
-          leitura.trechos.filter((t) => t.pagina === i),
-          canvas,
-          pagina.largura,
-        ),
-      );
+  leituraAtual = leitura;
+  caminho = novoCaminho;
+  paginas.replaceChildren(
+    ...desenhos.map((desenho, i) => {
       const folha = document.createElement('div');
       folha.className = 'pagina';
-      folha.append(canvas, novoCaminho.folhas[i]!);
+      folha.append(desenho, novoCaminho.folhas[i]!);
       return folha;
     }),
   );
-  if (minhaRodada !== rodada) return novo.fechar();
-
-  caminho?.parar();
-  aberto?.fechar();
-  aberto = novo;
-  caminho = novoCaminho;
-  paginas.replaceChildren(...folhas);
 
   const problemas = acharProblemas(leitura, invisiveis);
   if (deExemplo) for (const p of problemas) p.trechos = SUMIDOS_DO_EXEMPLO[p.id] ?? p.trechos;
@@ -171,9 +181,11 @@ async function abrir(dados: ArrayBuffer, deExemplo: boolean) {
           : 'Veja abaixo o que aconteceu e como arrumar.'
       : 'Nome, e-mail, telefone e seções chegaram inteiros e na ordem. Agora é com o que está escrito.';
     legenda.textContent =
-      novo.totalDePaginas > leitura.paginas.length
-        ? `Li as ${leitura.paginas.length} primeiras páginas de ${novo.totalDePaginas}.`
-        : 'A linha azul é o caminho que o robô fez.';
+      totalDePaginas > leitura.paginas.length
+        ? `Li as ${leitura.paginas.length} primeiras páginas de ${totalDePaginas}.`
+        : leitura.trechos.length > 0
+          ? 'A linha azul é o caminho que o robô fez.'
+          : 'Sem linha azul: o robô não achou texto nenhum aqui.';
     botao.textContent = 'Testar outro';
     listar(problemas, achar('problemas'));
     titulo.focus({ preventScroll: true });
@@ -205,40 +217,57 @@ async function receber(arquivo: File | undefined) {
   if (!arquivo) return;
   erro.hidden = true;
   const reclamar = (texto: string) => {
-    erro.textContent = texto;
+    erro.textContent = cena.dataset.estado === 'resultado' ? `${texto} O resultado na tela é do arquivo anterior.` : texto;
     erro.hidden = false;
   };
-  const { LIMITE_MB, ErroDeLeitura } = await carregarLeitor();
-  if (!/\.pdf$/i.test(arquivo.name) && arquivo.type !== 'application/pdf')
-    return reclamar('Este arquivo não é PDF. No Word ou no Google Docs, use "Salvar como PDF" e teste de novo.');
-  if (arquivo.size > LIMITE_MB * 1024 * 1024)
-    return reclamar(
-      `Este PDF tem mais de ${LIMITE_MB} MB. Muitos sistemas recusam bem antes disso. Exporte uma versão mais leve.`,
-    );
-
+  const minhaRodada = ++rodada;
   cena.classList.add('abrindo');
   try {
-    await abrir(await arquivo.arrayBuffer(), false);
+    const { LIMITE_MB, ErroDeLeitura } = await carregarLeitor();
+    if (!/\.pdf$/i.test(arquivo.name) && arquivo.type !== 'application/pdf')
+      throw new ErroDeLeitura('Este arquivo não é PDF. No Word ou no Google Docs, use "Salvar como PDF" e teste de novo.');
+    if (arquivo.size > LIMITE_MB * 1024 * 1024)
+      throw new ErroDeLeitura(
+        `Este PDF tem mais de ${LIMITE_MB} MB. Muitos sistemas recusam bem antes disso. Exporte uma versão mais leve.`,
+      );
+    const novo = await lerPdf(await arquivo.arrayBuffer());
+    if (minhaRodada === rodada) colocar(novo, false);
   } catch (e) {
+    if (minhaRodada !== rodada) return;
+    const { ErroDeLeitura } = await carregarLeitor().catch(() => ({ ErroDeLeitura: undefined }));
     reclamar(
-      e instanceof ErroDeLeitura ? e.message : 'Algo falhou ao ler este PDF. Exporte o currículo de novo e tente outra vez.',
+      ErroDeLeitura && e instanceof ErroDeLeitura
+        ? e.message
+        : 'Algo falhou ao ler este PDF. Exporte o currículo de novo e tente outra vez.',
     );
   } finally {
-    cena.classList.remove('abrindo');
+    if (minhaRodada === rodada) cena.classList.remove('abrindo');
     entrada.value = '';
   }
 }
 
-async function abrirExemplo() {
+/** O exemplo já vem lido (scripts/gerar-pronto.mjs). Assim a primeira tela não espera o leitor de PDF. */
+function abrirExemplo() {
+  rodada++;
+  cena.classList.remove('abrindo');
+  const { largura, altura } = exemplo.paginas[0]!;
+  const desenho = new Image(largura, altura);
+  desenho.src = `${import.meta.env.BASE_URL}exemplo.webp`;
+  desenho.alt = 'Currículo inventado de Marina Duarte, com duas colunas';
+  colocar({ leitura: exemplo, desenhos: [desenho], invisiveis: [], totalDePaginas: 1 }, true);
+}
+
+/** Lê o PDF do exemplo sem mostrar nada: o leitor fica carregado e a página funciona até sem internet. */
+async function aquecer() {
   const resposta = await fetch(`${import.meta.env.BASE_URL}exemplo.pdf`);
-  if (!resposta.ok) throw new Error('exemplo fora do ar');
-  await abrir(await resposta.arrayBuffer(), true);
+  await lerPdf(await resposta.arrayBuffer());
+  document.documentElement.dataset.leitor = 'pronto';
 }
 
 entrada.addEventListener('change', () => void receber(entrada.files?.[0]));
 achar('voltar').addEventListener('click', () => {
   erro.hidden = true;
-  void abrirExemplo();
+  abrirExemplo();
 });
 for (const radio of document.querySelectorAll('input[name=modo]')) radio.addEventListener('change', () => void ler(true));
 lido.addEventListener('pointerleave', () => caminho?.marcar([]));
@@ -274,6 +303,7 @@ addEventListener('drop', (e) => {
   void receber(e.dataTransfer?.files[0]);
 });
 
-abrirExemplo().catch(() => {
-  legenda.textContent = 'O exemplo não carregou, mas você já pode testar o seu currículo.';
-});
+abrirExemplo();
+const depoisDeAbrir = () => setTimeout(() => void aquecer().catch(() => undefined), 200);
+if (document.readyState === 'complete') depoisDeAbrir();
+else addEventListener('load', depoisDeAbrir, { once: true });
