@@ -15,15 +15,20 @@ export function botao(classe: string, texto: string, aoClicar: () => void) {
   return no;
 }
 
-/** Copia e conta no próprio botão se deu certo. */
-export async function copiar(quem: HTMLButtonElement, texto: string) {
+/** Copia e conta no próprio botão se deu certo e se sobrou espaço para preencher. */
+export async function copiar(quem: HTMLButtonElement, texto: string, vazios = 0) {
   const antes = quem.dataset.texto ?? quem.textContent ?? '';
   quem.dataset.texto = antes;
   try {
     await navigator.clipboard.writeText(texto);
-    quem.textContent = 'Copiado';
+    quem.textContent =
+      vazios === 0
+        ? 'Copiado'
+        : vazios === 1
+          ? 'Copiado. Falta preencher 1 espaço'
+          : `Copiado. Falta preencher ${vazios} espaços`;
   } catch {
     quem.textContent = 'O navegador não deixou copiar';
   }
-  setTimeout(() => (quem.textContent = antes), 2200);
+  setTimeout(() => (quem.textContent = antes), vazios ? 4000 : 2200);
 }

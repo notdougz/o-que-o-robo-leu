@@ -1,30 +1,41 @@
 import type { Analise } from '../analise';
 import type { Parte, Problema } from '../leitura/tipos';
 import { achar, botao, copiar, criar } from './dom';
-import { fraseEmTexto, fraseNova } from './lacunas';
+import { fraseEmTexto, fraseNova, vazias } from './lacunas';
 
 const OUTRAS_NA_TELA = 5;
 
 const irParaMarca = () => document.querySelector('.marca-texto')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 
-function mostrarTroca({ antes, depois }: { antes?: string; depois: Parte[] }) {
+/** O que sai aparece riscado: a frase toda, ou só a palavra que não diz nada. */
+function riscar(texto: string, risca?: string[]) {
+  if (!risca) return [criar('del', '', texto)];
+  const partes = texto.split(new RegExp(`(${risca.join('|')})`, 'iu'));
+  return partes.map((p) => (risca.includes(p.toLowerCase()) ? criar('del', '', p) : p));
+}
+
+export function mostrarTroca({ antes, risca, depois }: NonNullable<Problema['troca']>, paraPreencher = true) {
   const caixa = criar('div', 'troca');
-  if (antes) caixa.append(criar('p', 'rotulo', 'Está assim'), criar('p', 'antes', criar('del', '', antes)));
-  caixa.append(criar('p', 'rotulo', antes ? 'Escreva assim' : 'Acrescente'), fraseNova(depois));
+  if (antes)
+    caixa.append(criar('p', 'rotulo', risca ? 'Tire só isto' : 'Está assim'), criar('p', 'antes', ...riscar(antes, risca)));
+  caixa.append(criar('p', 'rotulo', antes && !risca ? 'Escreva assim' : 'Acrescente'), fraseNova(depois, paraPreencher));
   return caixa;
 }
 
 function botaoDeCopiar(depois: Parte[]) {
-  const quem: HTMLButtonElement = botao('ligacao', 'Copiar frase', () => void copiar(quem, fraseEmTexto(depois)));
+  const quem: HTMLButtonElement = botao(
+    'ligacao',
+    'Copiar frase',
+    () => void copiar(quem, fraseEmTexto(depois), vazias(depois).length),
+  );
   return quem;
 }
 
-/** Uma mudança: por que, como arrumar e, quando dá, a frase pronta. Na amostra da primeira tela vai sem os botões. */
-export function corpoDaMudanca({ detalhe, conserto, troca, outras = [], trechos }: Problema, comBotoes = true) {
+/** Uma mudança: por que, como arrumar e, quando dá, a frase pronta. */
+function corpoDaMudanca({ detalhe, conserto, troca, outras = [], trechos }: Problema) {
   const corpo: Node[] = [criar('p', '', detalhe)];
   if (conserto) corpo.push(criar('p', 'conserto', conserto));
   if (troca) corpo.push(mostrarTroca(troca));
-  if (!comBotoes) return corpo;
 
   const ligacoes = criar('div', 'ligacoes');
   if (troca) ligacoes.append(botaoDeCopiar(troca.depois));
@@ -103,7 +114,8 @@ export class Mudancas {
     this.proxima.hidden = !mudanca;
     this.proxima.textContent = this.passo + 1 < mudancas.length ? 'Próxima mudança' : 'Ver o que já está bom';
     this.retomar();
-    if (porClique) achar('robo').scrollIntoView({ block: 'nearest' });
+    // No celular, do segundo passo em diante a mudança fica com a tela inteira.
+    if (porClique) achar('robo').scrollIntoView({ block: matchMedia('(max-width: 44rem)').matches ? 'start' : 'nearest' });
   }
 
   private fim() {

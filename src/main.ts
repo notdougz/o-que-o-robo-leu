@@ -6,8 +6,8 @@ import { textoCorrido } from './leitura/problemas';
 import type { Leitura, Problema, Trecho } from './leitura/tipos';
 import { analisar, emPortugues } from './analise';
 import { Caminho } from './ui/caminho';
-import { achar, copiar, criar } from './ui/dom';
-import { corpoDaMudanca, Mudancas } from './ui/mudancas';
+import { achar, botao as botaoDe, copiar, criar } from './ui/dom';
+import { mostrarTroca, Mudancas } from './ui/mudancas';
 import { Vaga } from './ui/vaga';
 
 const cena = achar('cena');
@@ -37,6 +37,7 @@ let leituraAtual: Leitura | undefined;
 let caminho: Caminho | undefined;
 /** O exemplo não é da pessoa: muda o título e o que aparece marcado. */
 let deExemplo = true;
+let avisoDePaginas = '';
 let rodada = 0;
 let animacao = 0;
 
@@ -61,12 +62,14 @@ let abaAtual: Aba = 'lido';
 
 function abrirAba(aba: Aba) {
   abaAtual = aba;
+  cena.dataset.aba = aba;
   for (const nome of ABAS) {
     const botao = achar(`aba-${nome}`);
     botao.ariaSelected = String(nome === aba);
     botao.tabIndex = nome === aba ? 0 : -1;
     achar(`painel-${nome}`).hidden = nome !== aba;
   }
+  legenda.textContent = avisoDePaginas || (aba === 'lido' ? 'Em azul, o caminho que o robô fez.' : '');
   caminho?.marcar([]);
   if (aba === 'mudar') mudancas.retomar();
   else if (aba === 'vaga') vaga.retomar();
@@ -181,7 +184,9 @@ function mudarEstado(estado: 'exemplo' | 'resultado') {
   const noComeco = estado === 'exemplo';
   cena.dataset.estado = estado;
   cena.classList.remove('limpo');
-  achar('explica-exemplo').hidden = !noComeco;
+  achar('amostra').hidden = !noComeco;
+  achar('copiar').hidden = noComeco;
+  document.querySelector<HTMLElement>('.modos')!.hidden = noComeco;
   achar('voltar').hidden = noComeco;
   achar('abas').hidden = noComeco;
   botao.textContent = noComeco ? 'Testar meu currículo' : deExemplo ? 'Testar o meu' : 'Testar outro';
@@ -198,13 +203,11 @@ function abrirResultado(lido: Lido) {
     ? 'Não achei e-mail, telefone, experiência nem formação. Se for mesmo o seu currículo, veja como arrumar.'
     : analise.mudancas.length > 1
       ? 'Da mais importante para a menos importante, uma por vez.'
-      : '';
-  legenda.textContent =
-    totalDePaginas > leitura.paginas.length
-      ? `Li as ${leitura.paginas.length} primeiras páginas de ${totalDePaginas}.`
-      : leitura.trechos.length > 0
-        ? 'A linha azul é o caminho que o robô fez.'
-        : 'Sem linha azul: o robô não achou texto nenhum aqui.';
+      : analise.mudancas.length === 0
+        ? 'Não quer dizer perfeito. Falta ver se ele fala do que a vaga pede.'
+        : '';
+  avisoDePaginas =
+    totalDePaginas > leitura.paginas.length ? `Li as ${leitura.paginas.length} primeiras páginas de ${totalDePaginas}.` : '';
   mudancas.abrir(
     analise,
     leitura.trechos.length > 0 && !emPortugues(texto)
@@ -232,7 +235,7 @@ function frase(lista: Problema[]) {
   const de = deExemplo ? 'neste currículo' : 'no seu currículo';
   if (naoEhCurriculo(lista)) return 'Isto é mesmo um currículo?';
   if (lista[0]?.id === 'foto' || lista[0]?.id === 'fonte') return 'O robô não leu quase nada';
-  if (lista.length === 0) return `Não achei nada para mudar ${de}`;
+  if (lista.length === 0) return 'Seu currículo passou no que eu confiro';
   return lista.length === 1 ? `Uma coisa para mudar ${de}` : `${lista.length} coisas para mudar ${de}`;
 }
 
@@ -283,22 +286,21 @@ function lerExemplo(): Lido {
   return { leitura: exemplo, desenhos: [desenho], invisiveis: [], totalDePaginas: 1 };
 }
 
-/** Três mudanças bastam para mostrar o que a pessoa vai receber. */
-const NA_AMOSTRA = ['fraca', 'soletrado', 'semMes'];
-
 function abrirComeco() {
   const analise = colocar(lerExemplo());
   mudarEstado('exemplo');
   titulo.textContent = textoInicial.titulo;
   resumo.textContent = textoInicial.resumo;
-  legenda.textContent = textoInicial.legenda;
-  achar('amostra').replaceChildren(
-    ...NA_AMOSTRA.flatMap((id) => analise.mudancas.find((m) => m.id === id) ?? []).map((m) =>
-      criar('li', '', criar('h3', '', m.titulo), ...corpoDaMudanca({ ...m, outras: [] }, false)),
-    ),
-  );
-  achar('ver-exemplo').textContent = `Ver as ${analise.mudancas.length} mudanças do exemplo`;
+  // Uma troca de verdade, já na primeira tela: é isto que a pessoa vem buscar.
+  const troca = analise.mudancas.find((m) => m.id === 'fraca')?.troca;
+  const verTudo = botaoDe('ligacao', `Ver as ${analise.mudancas.length} mudanças deste exemplo`, () => {
+    erro.hidden = true;
+    abrirResultado(lerExemplo());
+  });
+  achar('amostra').replaceChildren(...(troca ? [mostrarTroca(troca, false)] : []), verTudo);
+  avisoDePaginas = '';
   abrirAba('lido');
+  legenda.textContent = textoInicial.legenda;
   void ler(true);
 }
 
@@ -314,10 +316,6 @@ achar('voltar').addEventListener('click', () => {
   erro.hidden = true;
   abrirComeco();
   scrollTo({ top: 0 });
-});
-achar('ver-exemplo').addEventListener('click', () => {
-  erro.hidden = true;
-  abrirResultado(lerExemplo());
 });
 achar('abas').addEventListener('keydown', (e) => {
   const passo = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
