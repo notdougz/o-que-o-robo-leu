@@ -73,8 +73,8 @@ cargo(560, 'Auxiliar de estoque', 'Mercado Bom Dia', '2017 a 2019', [
 ]);
 cargo(300, 'Coordenadora de logística', 'Transportes Serra Azul', '2022 a 2026', [
   'Equipe de 14 pessoas em dois turnos.',
-  'Reduziu o atraso das entregas de 11% para 4%.',
-  'Implantou o roteiro digital da frota.',
+  'Reduzi o atraso das entregas de 11% para 4%.',
+  'Implantei o roteiro digital da frota.',
 ]);
 espacado('EXPERIÊNCIA', 228, 268, vinho);
 cargo(432, 'Analista de logística', 'Distribuidora Vale Verde', '2019 a 2022', [
