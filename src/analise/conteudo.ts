@@ -1,15 +1,24 @@
 import { acharNome, contatosLidos, EH_TITULO, textoCorrido } from '../leitura/problemas';
 import type { Leitura, Parte, Problema, Trecho } from '../leitura/tipos';
-import { acharPeriodos } from './datas';
+import { acharPeriodos, type Periodo } from './datas';
 import { acharFrases, qualSecao, semAcento, separar, type Frase } from './frases';
 import { acharErros } from './ortografia';
-import { completar, emTexto, reescrever, temNumero } from './reescrever';
+import { completar, reescrever, temNumero } from './reescrever';
 import { ferramentasNo } from './termos';
 import { ehPassado } from './verbos';
 
-const curto = (texto: string, limite: number) => (texto.length > limite ? `${texto.slice(0, limite).trimEnd()}…` : texto);
+/** Corta entre palavras, nunca no meio de uma. */
+const curto = (texto: string, limite: number) =>
+  texto.length > limite ? `${texto.slice(0, texto.lastIndexOf(' ', limite)).replace(/[\s,;.]+$/, '')}…` : texto;
 const emLista = (itens: string[]) => (itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}` : (itens[0] ?? ''));
 const palavrasDe = (texto: string) => texto.split(/\s+/).filter((p) => /[\p{L}\d]/u.test(p));
+
+interface Feito {
+  texto: string;
+  trechos: Trecho[];
+  /** Está embaixo de uma data que ainda não terminou. */
+  atual: boolean;
+}
 
 /** O que as regras precisam saber do currículo, achado uma vez só. */
 interface Curriculo {
@@ -17,7 +26,7 @@ interface Curriculo {
   texto: string;
   frases: Frase[];
   /** O que a pessoa conta que fez, uma frase por vez, sem cargo, empresa nem data. */
-  feitos: { texto: string; trechos: Trecho[] }[];
+  feitos: Feito[];
 }
 
 const NOME_DE_CARGO = /^(assistente|auxiliar(?! (no|na|nos|nas|em|a|o|os|as|ao|à|aos)\s)|analista|atendente|coordenador|gerente|supervisor|vendedor|operador|t[eé]cnic|estagi[aá]ri|desenvolvedor|consultor|diretor|l[ií]der|recepcionista|motorista|professor|enfermeir|jovem|menor|encarregad|ajudante|caixa\b|cargo\b|empresa\b|fun[cç][aã]o:)/i; // prettier-ignore
@@ -33,15 +42,23 @@ function conhecer(leitura: Leitura): Curriculo {
   const temExperiencia = frases.some((f) => f.secao === 'experiencia');
   const alturas = leitura.trechos.map((t) => t.altura).sort((a, b) => a - b);
   const comum = alturas[Math.floor(alturas.length / 2)] ?? 10;
+  const periodos = acharPeriodos(leitura.trechos);
   const feitos = frases
     .filter((f) => (temExperiencia ? f.secao === 'experiencia' : f.secao === undefined || f.secao === 'outra'))
     .filter((f) => f.trechos[0]!.altura < comum * 1.16)
-    .flatMap((f) => separar(f.texto).map((texto) => ({ texto, trechos: f.trechos })))
+    .flatMap((f) => separar(f.texto).map((texto) => ({ texto, trechos: f.trechos, atual: ehDeAgora(f.trechos[0]!, periodos) })))
     .filter(({ texto }) => {
       const quantas = palavrasDe(texto).length;
       return quantas >= 2 && !NOME_DE_CARGO.test(texto) && !pareceNome(texto) && !(quantas < 7 && acharPeriodos([{ ...VAZIO, texto }]).length);
     }); // prettier-ignore
   return { leitura, texto: textoCorrido(leitura.trechos), frases, feitos };
+}
+
+/** A data que manda na frase é a primeira para cima, na mesma página ou na de antes. */
+function ehDeAgora(frase: Trecho, periodos: Periodo[]) {
+  const altura = (t: Trecho) => t.pagina * 10_000 + t.y;
+  const acima = periodos.filter((p) => altura(p.trecho) <= altura(frase) + 2).sort((a, b) => altura(b.trecho) - altura(a.trecho));
+  return acima[0]?.fim === Infinity;
 }
 
 const VAZIO: Trecho = { texto: '', pagina: 0, x: 0, y: 0, largura: 0, altura: 0 };
@@ -59,7 +76,7 @@ function frasesFracas({ feitos }: Curriculo): Problema[] {
   const fracas = feitos.flatMap((feito) => {
     if (vistas.has(feito.texto)) return [];
     vistas.add(feito.texto);
-    const troca = reescrever(feito.texto);
+    const troca = reescrever(feito.texto, feito.atual);
     return troca ? [{ ...feito, troca }] : [];
   });
   // "Responsável por" é o caso mais claro, então vem antes. O resto segue a ordem da página.
@@ -76,7 +93,7 @@ function frasesFracas({ feitos }: Curriculo): Problema[] {
       id: 'fraca',
       titulo: primeira.troca.titulo,
       detalhe: primeira.troca.porque,
-      conserto: primeira.troca.cortada ? 'A frase era comprida. O resto merece outra linha.' : '',
+      conserto: primeira.troca.sobra ? `A frase era comprida. Conte em outra linha: "${curto(primeira.troca.sobra, 90)}".` : '',
       grave: true,
       trechos: primeira.trechos,
       troca: { antes: primeira.texto, depois: primeira.troca.partes },
@@ -90,45 +107,52 @@ const COMECA_COM_VERBO = /^\p{L}{2,}(ava|ia|ou|eu|iu)$/iu;
 function semNumeros({ feitos }: Curriculo): Problema | undefined {
   const comNumero = feitos.filter((f) => temNumero(f.texto));
   if (feitos.length < 3 || comNumero.length / feitos.length >= 0.3) return undefined;
-  const boas = feitos
-    .filter(({ texto }) => {
-      const verbo = texto.split(/\s/)[0]!;
-      const comecaBem = ehPassado(verbo.toLowerCase()) || COMECA_COM_VERBO.test(verbo);
-      return comecaBem && palavrasDe(texto).length >= 3 && texto.length < 130 && !temNumero(texto) && !reescrever(texto);
-    })
-    .map((feito) => {
-      const depois = completar(feito.texto.replace(/[\s.;,]+$/, ''));
-      return { ...feito, depois, certeira: !emTexto(depois).includes('Resultado:') };
-    })
-    .sort((a, b) => Number(b.certeira) - Number(a.certeira));
-  const [primeira, ...outras] = boas;
-  if (!primeira) return undefined;
+  const [primeira, ...outras] = feitos.flatMap((feito) => {
+    const verbo = feito.texto.split(/\s/)[0]!;
+    const comecaBem = ehPassado(verbo.toLowerCase()) || COMECA_COM_VERBO.test(verbo);
+    if (!comecaBem || feito.texto.length > 130 || temNumero(feito.texto) || reescrever(feito.texto)) return [];
+    const depois = completar(feito.texto.replace(/[\s.;,]+$/, ''));
+    return depois.some((p) => typeof p !== 'string') ? [{ ...feito, depois }] : [];
+  });
+  // As frases fracas já saem com o espaço do número. Repetir o conselho sem exemplo seria só mais um passo.
+  if (!primeira && feitos.some((f) => reescrever(f.texto))) return undefined;
   return {
     id: 'numeros',
     titulo: comNumero.length === 0 ? 'Diga quanto: nenhuma frase tem número' : 'Diga quanto: quase nenhuma frase tem número',
     detalhe: 'Muita gente fez a mesma coisa. O número mostra o tamanho do que você fez.',
-    conserto: '',
+    conserto: primeira
+      ? ''
+      : 'Ponha um número em cada trabalho: quantas pessoas, quantos itens, quanto dinheiro ou quanto tempo.',
     grave: true,
-    trechos: primeira.trechos,
-    troca: { antes: primeira.texto, depois: primeira.depois },
+    trechos: primeira?.trechos ?? [],
+    ...(primeira && { troca: { antes: primeira.texto, depois: primeira.depois } }),
     outras: outras.slice(0, 3).map((o) => ({ antes: o.texto, depois: o.depois })),
   };
 }
 
 const CLICHES: [RegExp, Parte[]][] = [
-  [/pr[oó][- ]?ativ[oa]|proatividade/i, ['Percebi que ', { falta: 'o problema' }, ' e ', { falta: 'o que você fez' }, '.']],
-  [/din[aâ]mic[oa]/i, ['Cuidei de ', { falta: 'uma tarefa' }, ' e de ', { falta: 'outra' }, ' ao mesmo tempo.']],
-  [/comunicativ[oa]|boa comunica[cç][aã]o|facilidade (de|em|na|para) (se )?comunica/i, ['Apresentei ', { falta: 'o quê' }, ' para ', { falta: 'quem' }, '.']],
+  [/pr[oó][- ]?ativ[oa]|proatividade/i, ['Percebi ', { falta: 'qual problema' }, ' e ', { falta: 'o que você fez' }, '.']],
+  [/din[aâ]mic[oa]/i, ['Cuidei de ', { falta: 'uma tarefa' }, ' e de ', { falta: 'outra' }, ' no mesmo turno.']],
+  [/comunicativ[oa]|boa comunica[cç][aã]o|facilidade (de|em|na|para) (se )?comunica/i, ['Expliquei ', { falta: 'o quê' }, ' para ', { falta: 'quem' }, '.']],
   [/(trabalh[oa]r?|esp[ií]rito|bom relacionamento) (em|de) (equipe|grupo)/i, ['Trabalhei com ', { falta: 'quantas' }, ' pessoas para ', { falta: 'fazer o quê' }, '.']],
   [/foco em resultados?|focad[oa] em resultados?|orientad[oa] a resultados?/i, ['Bati ', { falta: 'qual meta' }, ' em ', { falta: 'quando' }, '.']],
   [/(f[aá]cil|facilidade|r[aá]pid[oa]|vontade) (de |em |para |no )?(aprend|adapta)/i, ['Aprendi ', { falta: 'o quê' }, ' em ', { falta: 'quanto tempo' }, ' e já usei em ', { falta: 'onde' }, '.']],
   [/comprometid[oa]|comprometimento|dedicad[oa]|esfor[cç]ad[oa]|responsabilidade e /i, ['Fiquei ', { falta: 'quantos' }, ' anos em ', { falta: 'qual empresa' }, ' e assumi ', { falta: 'o quê' }, '.']],
   [/organizad[oa](?! por)/i, ['Organizei ', { falta: 'o quê' }, ' e ', { falta: 'o que melhorou' }, '.']],
   [/perfeccionista|detalhista/i, ['Revisei ', { falta: 'o quê' }, ' e reduzi os erros de ', { falta: 'quanto' }, ' para ', { falta: 'quanto' }, '.']],
-  [/motivad[oa]|apaixonad[oa] por/i, ['Fiz ', { falta: 'o quê' }, ' por conta própria.']],
+  [/motivad[oa]|apaixonad[oa] por/i, ['Estudei ', { falta: 'o quê' }, ' por conta própria, por ', { falta: 'quanto tempo' }, '.']],
 ]; // prettier-ignore
 
 const palavraInteira = (busca: RegExp, texto: string) => new RegExp(`${busca.source}\\p{L}*`, 'iu').exec(texto)![0].toLowerCase();
+
+/** A frase em que a palavra está, sem trazer o parágrafo inteiro. */
+function aoRedor(texto: string, palavra: string) {
+  const frase = separar(texto).find((f) => f.toLowerCase().includes(palavra)) ?? texto;
+  if (frase.length <= 170) return frase;
+  const onde = frase.toLowerCase().indexOf(palavra);
+  const inicio = onde > 80 ? frase.indexOf(' ', onde - 60) + 1 : 0;
+  return `${inicio ? '…' : ''}${curto(frase.slice(inicio), 160)}`;
+}
 
 function cliches({ frases }: Curriculo): Problema | undefined {
   const achados = CLICHES.flatMap(([busca, prova]) => {
@@ -141,11 +165,11 @@ function cliches({ frases }: Curriculo): Problema | undefined {
   return {
     id: 'cliche',
     titulo: `Troque ${nomes.length > 2 ? `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}` : emLista(nomes)} por um exemplo`,
-    detalhe: 'Todo currículo diz isso de si mesmo. Conte uma situação e deixe quem lê concluir.',
+    detalhe: 'Quase todo currículo diz isso. Tire a palavra, deixe o resto e conte uma situação.',
     conserto: '',
     grave: false,
     trechos: [...new Set(achados.flatMap((a) => a.frase.trechos))],
-    troca: { antes: curto(primeiro.frase.texto, 110), depois: primeiro.prova },
+    troca: { antes: aoRedor(primeiro.frase.texto, primeiro.palavra), risca: [primeiro.palavra], depois: primeiro.prova },
     outras: achados.slice(1, 4).map((a) => ({ antes: a.palavra, depois: a.prova })),
   };
 }
@@ -332,8 +356,8 @@ function tamanho({ leitura: { paginas }, texto }: Curriculo): Problema | undefin
     return {
       id: 'tamanho',
       titulo: 'Conte mais sobre o que você fez',
-      detalhe: `O currículo inteiro tem ${quantas} palavras. Falta matéria para alguém escolher você.`,
-      conserto: 'Escreva duas ou três linhas embaixo de cada trabalho. Curso, bico e trabalho voluntário também valem.',
+      detalhe: `O currículo inteiro tem ${quantas} palavras. Falta informação para alguém escolher você.`,
+      conserto: 'Escreva duas ou três linhas sobre cada trabalho, bico, curso ou projeto. Trabalho voluntário também vale.',
       grave: false,
       trechos: [],
     };
@@ -360,7 +384,7 @@ function ferramentas({ texto, frases, leitura: { trechos } }: Curriculo): Proble
     detalhe:
       achadas.length > 1
         ? 'Elas estão espalhadas pelo texto. Uma lista com título ajuda o sistema e quem lê com pressa.'
-        : 'Programa, máquina, sistema da empresa: é por esses nomes que as vagas são filtradas.',
+        : 'Programa, máquina, sistema da empresa: é por esses nomes que procuram um currículo.',
     conserto: '',
     grave: false,
     trechos: [],
@@ -423,11 +447,11 @@ function emailSemNome({ leitura }: Curriculo): Problema | undefined {
   return {
     id: 'emailSemNome',
     titulo: 'Use um e-mail com o seu nome',
-    detalhe: 'Apelido no e-mail passa descuido, e é a primeira coisa que a empresa copia.',
+    detalhe: 'Apelido no e-mail passa impressão de descuido, e é a primeira coisa que a empresa copia.',
     conserto: 'Criar outro é grátis e leva dois minutos.',
     grave: false,
     trechos: trechos.filter((t) => t.texto.includes('@')),
-    troca: { antes: email, depois: [`${partes[0]}.${partes.at(-1)}@`, { falta: 'gmail.com, por exemplo' }] },
+    troca: { antes: email, depois: [{ falta: 'seu nome e sobrenome' }, '@', { falta: 'onde você criou' }] },
   };
 }
 

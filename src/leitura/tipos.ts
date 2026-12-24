@@ -35,7 +35,12 @@ export interface Problema {
   grave: boolean;
   trechos: Trecho[];
   /** Quando dá para mostrar pronto: como está no currículo e como pode ficar. */
-  troca?: { antes?: string; depois: Parte[] };
+  troca?: {
+    antes?: string;
+    /** Só estas palavras saem. Sem isto, a frase inteira é trocada. */
+    risca?: string[];
+    depois: Parte[];
+  };
   /** Outras frases com a mesma troca, para não repetir a explicação. */
   outras?: { antes: string; depois: Parte[] }[];
 }

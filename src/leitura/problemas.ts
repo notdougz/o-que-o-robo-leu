@@ -1,4 +1,4 @@
-import { linhasDaPagina } from './juntar';
+import { linhaPorLinha, linhasDaPagina } from './juntar';
 import type { Leitura, Problema, Trecho } from './tipos';
 
 const EMAIL = /[\w.+-]+\s?@\s?[\w-]+(\.[\w-]+)+/;
@@ -90,7 +90,7 @@ function soletrados({ trechos }: Leitura): Problema | undefined {
     id: 'soletrado',
     titulo:
       separados.length === 1 ? 'Um título foi lido letra por letra' : `${separados.length} títulos foram lidos letra por letra`,
-    detalhe: 'O espaço entre as letras parou no texto. Quem busca a palavra inteira não acha.',
+    detalhe: 'O espaço entre as letras foi parar no texto. Quem busca a palavra inteira não acha.',
     conserto: 'Tire o espaçamento entre letras dos títulos. No Canva, zere o "Espaçamento entre letras".',
     grave: true,
     trechos: separados,
@@ -112,6 +112,7 @@ function contato({ trechos, links }: Leitura): Problema[] {
       conserto: 'Se você vê o e-mail no PDF, ele está como imagem ou desenho. Escreva como texto comum.',
       grave: true,
       trechos: [],
+      troca: { depois: [{ falta: 'seu e-mail' }] },
     });
   }
   if (!TELEFONE.test(texto)) {
@@ -122,6 +123,7 @@ function contato({ trechos, links }: Leitura): Problema[] {
       conserto: 'Se você vê o telefone no PDF, ele está como imagem ou desenho. Escreva como texto comum, com DDD.',
       grave: true,
       trechos: [],
+      troca: { depois: [{ falta: 'seu telefone, com DDD' }] },
     });
   }
   return achados;
@@ -166,8 +168,10 @@ function nomeAtrasado({ trechos }: Leitura): Problema | undefined {
   if (posicao < 4) return undefined;
   return {
     id: 'nome',
-    titulo: 'Seu nome não é a primeira coisa que ele lê',
-    detalhe: `Antes de "${curto(nome.texto, 30)}" ele passa por ${posicao} trechos. O primeiro é "${curto(primeiro.texto, 34)}".`,
+    titulo: 'Seu nome não vem primeiro no arquivo',
+    detalhe:
+      `Antes de "${curto(nome.texto, 30)}" há ${posicao} trechos. O primeiro é "${curto(primeiro.texto, 34)}".` +
+      (linhaPorLinha(trechos).indexOf(nome) < 4 ? ' O robô que lê linha por linha acerta, mas nem todo sistema lê assim.' : ''),
     conserto: 'Deixe o nome no alto, sozinho na primeira linha, fora de caixa lateral.',
     grave: true,
     trechos: [primeiro, nome],
@@ -210,7 +214,7 @@ function secoes({ trechos }: Leitura): Problema | undefined {
     titulo: `Ele não achou a seção ${faltando.join(' nem ')}`,
     detalhe: 'O sistema separa o currículo pelos títulos. Sem o título que ele espera, o conteúdo fica solto.',
     conserto: `Use o nome mais comum como título: ${faltando.map((f) => `"${f}"`).join(' e ')}.${
-      faltando.includes('Experiência') ? ' Primeiro emprego? Ponha ali curso, projeto ou trabalho voluntário.' : ''
+      faltando.includes('Experiência') ? ' Ainda não trabalhou? Crie a seção "Cursos e projetos" e conte ali.' : ''
     }`,
     grave: false,
     trechos: [],
