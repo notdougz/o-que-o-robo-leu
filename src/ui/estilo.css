@@ -69,7 +69,9 @@ label.botao {
   border-radius: 4px;
 }
 
-h1:focus-visible {
+h1:focus-visible,
+#mudanca:focus-visible,
+#resposta-da-vaga:focus-visible {
   outline: none;
 }
 
@@ -322,7 +324,7 @@ h1 {
 
 .marca-texto {
   fill: var(--amarelo);
-  fill-opacity: 0.45;
+  fill-opacity: 0.3;
   stroke: var(--alerta);
   stroke-width: 1.6;
 }
@@ -540,28 +542,24 @@ h1 {
 }
 
 .lacuna {
-  max-width: 100%;
   margin-inline: 0.1em;
   padding: 0.05em 0.35em;
-  border: 0;
   border-bottom: 2px dashed var(--tinta);
-  border-radius: 0;
   background: var(--marca);
-  color: inherit;
-  font: inherit;
   font-weight: 450;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
-/* Onde o navegador já sabe, o espaço tem o tamanho exato do que está escrito. O script cobre o resto. */
-@supports (field-sizing: content) {
-  .lacuna {
-    width: auto !important;
-    field-sizing: content;
-  }
+/* Vazio, o espaço mostra o que falta e aceita o toque em qualquer ponto dele. */
+.lacuna:empty {
+  display: inline-block;
+  cursor: text;
 }
 
-.lacuna::placeholder {
-  color: inherit;
+.lacuna:empty::before {
+  content: attr(data-falta);
   opacity: 0.75;
 }
 

@@ -89,4 +89,12 @@ test('a página não rola para o lado', async ({ page }) => {
   expect(await cabe()).toBe(true);
   await page.getByRole('button', { name: /Ver as/ }).click();
   expect(await cabe()).toBe(true);
+
+  // Resposta comprida quebra de linha junto com a frase, em vez de empurrar a página.
+  for (let i = 0; i < 5; i++) await page.locator('#proxima').click();
+  const espaco = page.getByLabel('Complete: quantos').first();
+  await espaco.fill('mais de duzentos e cinquenta, contando as devoluções e os pedidos que chegam pela manhã');
+  expect(await cabe()).toBe(true);
+  await espaco.fill('');
+  await expect(espaco).toBeEmpty();
 });
