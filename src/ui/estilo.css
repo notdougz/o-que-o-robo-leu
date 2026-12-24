@@ -34,14 +34,17 @@ body {
 
 h1,
 h2,
+h3,
 p,
 ol,
+ul,
 figure {
   margin: 0;
   padding: 0;
 }
 
-ol {
+ol,
+ul {
   list-style: none;
 }
 
@@ -51,8 +54,13 @@ a {
 }
 
 button,
-label.botao {
+input,
+textarea {
   font: inherit;
+}
+
+button,
+label.botao {
   cursor: pointer;
 }
 
@@ -119,12 +127,59 @@ h1 {
   text-wrap: balance;
 }
 
+/* No resultado, o que mudar vem primeiro e a folha acompanha ao lado. */
+.cena[data-estado='resultado'] {
+  grid-template: auto 1fr / minmax(0, 1fr) minmax(0, min(28rem, 36vw));
+  row-gap: 1.6rem;
+}
+
 .cena[data-estado='resultado'] .fala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
   padding-top: 0;
 }
 
 .cena[data-estado='resultado'] h1 {
-  font-size: clamp(2.1rem, 3vw, 2.75rem);
+  flex: 1 0 100%;
+  font-size: clamp(2.1rem, 3.3vw, 2.9rem);
+}
+
+.cena[data-estado='resultado'] #resumo {
+  flex: 1 0 100%;
+  max-width: none;
+  margin-top: 0;
+}
+
+.cena[data-estado='resultado'] #resumo:empty,
+.cena[data-estado='resultado'] .garantia {
+  display: none;
+}
+
+.cena[data-estado='resultado'] .fala .botao {
+  margin: 0;
+  padding: 0.5rem 1rem 0.55rem;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--tinta);
+  color: var(--tinta);
+  font-size: 1rem;
+}
+
+.cena[data-estado='resultado'] .robo {
+  grid-area: 2 / 1;
+}
+
+.cena[data-estado='resultado'] .folha {
+  grid-area: 1 / 2 / span 2;
+  position: sticky;
+  top: 1rem;
+}
+
+.cena[data-estado='resultado'] .paginas {
+  max-height: calc(100dvh - 4.5rem);
+  padding: 0 0.5rem 0.5rem 0;
+  overflow-y: auto;
 }
 
 #resumo {
@@ -136,6 +191,7 @@ h1 {
   display: inline-block;
   margin-top: 1.6rem;
   padding: 0.85rem 1.5rem 0.9rem;
+  border: 0;
   border-radius: 0.6rem;
   background: var(--tinta);
   color: var(--papel);
@@ -145,8 +201,10 @@ h1 {
 }
 
 @media (hover: hover) {
-  .botao:hover {
+  .botao:hover,
+  .cena[data-estado='resultado'] .fala .botao:hover {
     background: var(--robo);
+    color: var(--papel);
   }
 }
 
@@ -246,7 +304,8 @@ h1 {
   animation: aparecer 0.35s;
 }
 
-.lendo .sumidos {
+.lendo .sumidos,
+.lendo .marcas {
   visibility: hidden;
 }
 
@@ -269,13 +328,17 @@ h1 {
   stroke-width: 1.6;
 }
 
-.com-marca .rastro,
-.com-marca .lida,
+.cena:not(.lendo) .com-marca .rastro,
+.cena:not(.lendo) .com-marca .lida,
 .com-marca .sumidos {
   opacity: 0.22;
 }
 
 /* O robô e o papel dele. */
+.robo {
+  scroll-margin-top: 1rem;
+}
+
 .saudacao {
   display: flex;
   align-items: flex-end;
@@ -353,9 +416,247 @@ h1 {
   color: var(--robo);
 }
 
+.cena[data-estado='resultado'] .balao {
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  font-weight: 750;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.cena[data-estado='resultado'] .olhos {
+  transform: translateX(6px);
+}
+
 .papel {
   padding: 0.9rem 1.25rem 0.7rem;
   background: var(--papel);
+}
+
+.cena[data-estado='resultado'] .papel {
+  padding: 0.6rem 1.6rem 1.4rem;
+}
+
+.abas {
+  display: flex;
+  gap: 0.2rem 1.6rem;
+  margin-bottom: 1.2rem;
+  border-bottom: 2px solid var(--fio);
+}
+
+.abas button {
+  margin-bottom: -2px;
+  padding: 0.55rem 0;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.abas [aria-selected='true'] {
+  border-color: var(--robo);
+  font-weight: 700;
+}
+
+/* Uma mudança por vez. A altura mínima segura os botões no lugar de um passo para o outro. */
+.mudanca {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+  min-height: 14rem;
+}
+
+.troca {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+}
+
+.ligacoes {
+  display: flex;
+  gap: 1.4rem;
+}
+
+/* No computador a folha está ao lado, com a marca à vista. */
+.ver-na-folha {
+  display: none;
+}
+
+.rotulo {
+  font-size: 0.95rem;
+  opacity: 0.75;
+}
+
+.troca .antes + .rotulo {
+  margin-top: 0.7rem;
+}
+
+.antes,
+.nova {
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+
+/* O risco passa por cima da frase velha, e só depois a nova aparece. */
+.antes del {
+  background: linear-gradient(var(--alerta), var(--alerta)) no-repeat 0 58% / 100% 2px;
+  box-decoration-break: slice;
+  text-decoration: none;
+}
+
+.nova {
+  font-weight: 650;
+}
+
+.troca-de-passo .antes del {
+  animation: riscar 0.45s 0.15s ease-out backwards;
+}
+
+.troca-de-passo > .troca .nova {
+  animation: aparecer 0.3s 0.5s backwards;
+}
+
+@keyframes riscar {
+  from {
+    background-size: 0 2px;
+  }
+}
+
+.lacuna {
+  max-width: 100%;
+  margin-inline: 0.1em;
+  padding: 0.05em 0.35em;
+  border: 0;
+  border-bottom: 2px dashed var(--tinta);
+  border-radius: 0;
+  background: var(--marca);
+  color: inherit;
+  font: inherit;
+  font-weight: 450;
+}
+
+/* Onde o navegador já sabe, o espaço tem o tamanho exato do que está escrito. O script cobre o resto. */
+@supports (field-sizing: content) {
+  .lacuna {
+    width: auto !important;
+    field-sizing: content;
+  }
+}
+
+.lacuna::placeholder {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.lacuna.cheia {
+  border-bottom-style: solid;
+  background: none;
+  font-weight: inherit;
+}
+
+.outras summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.outras .troca {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--fio);
+}
+
+.passos,
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+  margin-top: 1.4rem;
+}
+
+.passos .botao,
+.acoes .botao {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+#conta {
+  margin-left: auto;
+}
+
+.acertos {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.acertos li {
+  padding-left: 1.9rem;
+  background: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"%3E%3Cpath d="M3 11l5 5L17 4" fill="none" stroke="%231d3bff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/%3E%3C/svg%3E')
+    no-repeat 0 0.25em / 1.15rem;
+}
+
+#texto-da-vaga {
+  display: block;
+  width: 100%;
+  margin-top: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--tinta);
+  border-radius: 0.4rem;
+  background: var(--papel);
+  color: inherit;
+  resize: vertical;
+}
+
+#resposta-da-vaga {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+}
+
+.pedidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.pedidos label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem 0.5rem 0.7rem;
+  border: 2px solid var(--tinta);
+  border-radius: 0.4rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pedidos label:has(:checked) {
+  background: var(--marca);
+}
+
+.pedidos label:has(:focus-visible) {
+  outline: 3px solid var(--robo);
+  outline-offset: 2px;
+}
+
+.pedidos input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--robo);
+  outline: none;
+}
+
+.pronto {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  background: var(--marca);
+}
+
+.miudo {
+  font-size: 0.95rem;
 }
 
 .modos {
@@ -415,51 +716,6 @@ h1 {
   }
 }
 
-.lido li.marcado {
-  background: var(--marca);
-  box-shadow: inset 0.25rem 0 0 var(--alerta);
-}
-
-/* O que deu errado, sempre com o conserto junto. */
-.problemas li {
-  padding-block: 0.95rem;
-  border-top: 2px solid var(--tinta);
-}
-
-.cena .problemas {
-  margin-top: 1.4rem;
-}
-
-.nome-do-problema {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 1.22rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-wrap: balance;
-  text-align: left;
-}
-
-button.nome-do-problema {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.18em;
-}
-
-@media (hover: hover) {
-  button.nome-do-problema:hover {
-    color: var(--robo);
-  }
-}
-
-.problemas p + p,
-.problemas button + p {
-  margin-top: 0.35rem;
-}
-
 .conserto {
   padding-left: 0.8rem;
   border-left: 0.25rem solid var(--robo);
@@ -483,10 +739,23 @@ h2 {
   margin-bottom: 1.6rem;
 }
 
-.em-colunas {
+.amostra {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  column-gap: 2.5rem;
+  gap: 2rem 2.5rem;
+}
+
+.amostra li {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+h3 {
+  font-size: 1.22rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
 .duvidas {
@@ -523,7 +792,7 @@ h2 {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .fala {
+  .cena[data-estado='exemplo'] .fala {
     grid-column: 1 / -1;
     padding-top: 0;
   }
@@ -548,12 +817,38 @@ h2 {
     padding-block: 0.9rem;
   }
 
-  .cena {
+  .cena,
+  .cena[data-estado='resultado'] {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 1.6rem;
     padding-block: 0.4rem 2.5rem;
+  }
+
+  .cena[data-estado='resultado'] .folha {
+    position: static;
+  }
+
+  .cena[data-estado='resultado'] .paginas {
+    max-height: none;
+  }
+
+  .cena[data-estado='resultado'] .papel {
+    padding: 0.4rem 1.1rem 1.2rem;
+  }
+
+  .abas {
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  .ver-na-folha {
+    display: block;
+  }
+
+  .passos {
+    gap: 0.6rem 1rem;
   }
 
   h1 {

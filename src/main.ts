@@ -2,11 +2,13 @@ import '@fontsource-variable/gabarito';
 import '@fontsource/dm-mono/latin-400.css';
 import exemplo from './exemplo.json';
 import { linhaPorLinha } from './leitura/juntar';
-import { acharProblemas } from './leitura/problemas';
+import { textoCorrido } from './leitura/problemas';
 import type { Leitura, Problema, Trecho } from './leitura/tipos';
+import { analisar, emPortugues } from './analise';
 import { Caminho } from './ui/caminho';
-
-const achar = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+import { achar, copiar, criar } from './ui/dom';
+import { corpoDaMudanca, Mudancas } from './ui/mudancas';
+import { Vaga } from './ui/vaga';
 
 const cena = achar('cena');
 const titulo = achar('titulo');
@@ -17,7 +19,7 @@ const erro = achar('erro');
 const paginas = achar('paginas');
 const legenda = achar('legenda');
 const lido = achar<HTMLOListElement>('lido');
-const nomeLido = achar('nome-lido');
+const balao = achar('balao');
 const soltar = achar('soltar');
 
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,6 +35,8 @@ interface Lido {
 
 let leituraAtual: Leitura | undefined;
 let caminho: Caminho | undefined;
+/** O exemplo não é da pessoa: muda o título e o que aparece marcado. */
+let deExemplo = true;
 let rodada = 0;
 let animacao = 0;
 
@@ -44,9 +48,58 @@ function emOrdem(): Trecho[] {
   return modo === 'linha' ? linhaPorLinha(trechos) : trechos;
 }
 
-function cumprimentar(trecho: Trecho | undefined) {
+/** No exemplo e na aba do texto, o robô diz quem ele acha que é a pessoa: a primeira coisa que leu. */
+function cumprimentar(trecho = emOrdem()[0]) {
   const texto = trecho?.texto ?? '';
-  nomeLido.textContent = texto ? `${texto.length > 30 ? `${texto.slice(0, 30).trimEnd()}…` : texto}?` : '… não achei nenhum.';
+  const nome = texto.length > 30 ? `${texto.slice(0, 30).trimEnd()}…` : texto;
+  balao.replaceChildren('Seu nome é ', nome ? criar('strong', '', `${nome}?`) : '… não achei nenhum.');
+}
+
+type Aba = 'mudar' | 'vaga' | 'lido';
+const ABAS: Aba[] = ['mudar', 'vaga', 'lido'];
+let abaAtual: Aba = 'lido';
+
+function abrirAba(aba: Aba) {
+  abaAtual = aba;
+  for (const nome of ABAS) {
+    const botao = achar(`aba-${nome}`);
+    botao.ariaSelected = String(nome === aba);
+    botao.tabIndex = nome === aba ? 0 : -1;
+    achar(`painel-${nome}`).hidden = nome !== aba;
+  }
+  caminho?.marcar([]);
+  if (aba === 'mudar') mudancas.retomar();
+  else if (aba === 'vaga') vaga.retomar();
+  else {
+    cumprimentar();
+    lido.scrollTop = 0;
+  }
+}
+
+function falar(fala: string) {
+  balao.textContent = fala;
+}
+
+const mudancas = new Mudancas({
+  aoMostrar(fala, mudanca) {
+    falar(fala);
+    mostrar(mudanca?.trechos ?? []);
+  },
+  irParaVaga() {
+    abrirAba('vaga');
+    achar('aba-vaga').focus({ preventScroll: true });
+  },
+});
+const vaga = new Vaga(falar);
+
+/** Marca no currículo e leva a folha até lá. No celular a folha fica embaixo, então a página não se mexe. */
+function mostrar(trechos: Trecho[]) {
+  caminho?.marcar(trechos);
+  const marca = paginas.querySelector('.marca-texto');
+  if (!marca || cena.dataset.estado !== 'resultado') return;
+  const [caixa, janela] = [marca.getBoundingClientRect(), paginas.getBoundingClientRect()];
+  if (caixa.top < janela.top || caixa.bottom > janela.bottom)
+    paginas.scrollBy({ top: caixa.top - janela.top - janela.height / 3, behavior: semMovimento.matches ? 'auto' : 'smooth' });
 }
 
 async function ler(animar: boolean) {
@@ -59,12 +112,10 @@ async function ler(animar: boolean) {
     return item;
   });
   const itemDo = new Map(trechos.map((t, i) => [t, itens[i]!]));
-  itemPorTrecho = itemDo;
 
   caminho.tracar(trechos);
-  if (cena.dataset.estado === 'exemplo') caminho.apontarSumidos(Object.values(SUMIDOS_DO_EXEMPLO).flat());
-  caminho.marcar([]);
-  cumprimentar(trechos[0]);
+  if (deExemplo) caminho.apontarSumidos(Object.values(SUMIDOS_DO_EXEMPLO).flat());
+  if (abaAtual === 'lido') cumprimentar(trechos[0]);
   lido.replaceChildren(...itens);
   lido.scrollTop = 0;
 
@@ -72,7 +123,7 @@ async function ler(animar: boolean) {
   cena.classList.toggle('lendo', anda);
   if (anda) for (const item of itens) item.classList.add('por-ler');
   const minhaVez = ++animacao;
-  await caminho.andar(anda ? Math.min(5000, 900 + trechos.length * 70) : 0, (trecho) => {
+  await caminho.andar(anda ? Math.min(deExemplo ? 5000 : 2200, 900 + trechos.length * 70) : 0, (trecho) => {
     const item = itemDo.get(trecho);
     item?.classList.remove('por-ler');
     if (anda && item) {
@@ -84,41 +135,6 @@ async function ler(animar: boolean) {
   cena.classList.remove('lendo');
   // Volta ao começo: é nas primeiras linhas que se vê o estrago.
   if (anda) lido.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-let itemPorTrecho = new Map<Trecho, HTMLLIElement>();
-
-function listar(problemas: Problema[], lista: HTMLElement) {
-  lista.replaceChildren(
-    ...problemas.map((problema) => {
-      const item = document.createElement('li');
-      item.className = problema.grave ? 'grave' : 'leve';
-      const nome = document.createElement(problema.trechos.length ? 'button' : 'p');
-      nome.className = 'nome-do-problema';
-      nome.textContent = problema.titulo;
-      if (nome instanceof HTMLButtonElement) {
-        nome.type = 'button';
-        nome.title = 'Mostrar no currículo';
-        nome.addEventListener('click', () => mostrar(problema));
-      }
-      const detalhe = document.createElement('p');
-      detalhe.textContent = problema.detalhe;
-      const conserto = document.createElement('p');
-      conserto.className = 'conserto';
-      conserto.textContent = problema.conserto;
-      item.append(nome, detalhe, conserto);
-      return item;
-    }),
-  );
-}
-
-function mostrar(problema: Problema) {
-  caminho?.marcar(problema.trechos);
-  for (const item of lido.children) item.classList.remove('marcado');
-  const itens = problema.trechos.map((t) => itemPorTrecho.get(t)).filter((i) => i !== undefined);
-  for (const item of itens) item.classList.add('marcado');
-  if (itens[0]) lido.scrollTop = itens[0].offsetTop - 40;
-  achar('folha').scrollIntoView({ block: 'nearest', behavior: semMovimento.matches ? 'auto' : 'smooth' });
 }
 
 async function lerPdf(dados: ArrayBuffer): Promise<Lido> {
@@ -143,54 +159,62 @@ async function lerPdf(dados: ArrayBuffer): Promise<Lido> {
   }
 }
 
-function colocar({ leitura, desenhos, invisiveis, totalDePaginas }: Lido, deExemplo: boolean) {
+function colocar({ leitura, desenhos, invisiveis }: Lido) {
   caminho?.parar();
   const novoCaminho = new Caminho(leitura.paginas);
   leituraAtual = leitura;
   caminho = novoCaminho;
   paginas.replaceChildren(
     ...desenhos.map((desenho, i) => {
-      const folha = document.createElement('div');
-      folha.className = 'pagina';
-      folha.append(desenho, novoCaminho.folhas[i]!);
+      const folha = criar('div', 'pagina', desenho);
+      folha.append(novoCaminho.folhas[i]!);
       return folha;
     }),
   );
+  const analise = analisar(leitura, invisiveis);
+  if (deExemplo) for (const m of analise.mudancas) m.trechos = SUMIDOS_DO_EXEMPLO[m.id] ?? m.trechos;
+  return analise;
+}
 
-  const problemas = acharProblemas(leitura, invisiveis);
-  if (deExemplo) for (const p of problemas) p.trechos = SUMIDOS_DO_EXEMPLO[p.id] ?? p.trechos;
-  cena.dataset.estado = deExemplo ? 'exemplo' : 'resultado';
-  cena.classList.toggle('limpo', problemas.length === 0);
-  achar('explica-exemplo').hidden = !deExemplo;
-  achar('voltar').hidden = deExemplo;
-  achar('problemas').hidden = deExemplo;
+/** Troca a página entre o começo, que é o exemplo, e o resultado. */
+function mudarEstado(estado: 'exemplo' | 'resultado') {
+  const noComeco = estado === 'exemplo';
+  cena.dataset.estado = estado;
+  cena.classList.remove('limpo');
+  achar('explica-exemplo').hidden = !noComeco;
+  achar('voltar').hidden = noComeco;
+  achar('abas').hidden = noComeco;
+  botao.textContent = noComeco ? 'Testar meu currículo' : deExemplo ? 'Testar o meu' : 'Testar outro';
+}
 
-  if (deExemplo) {
-    titulo.textContent = textoInicial.titulo;
-    resumo.textContent = textoInicial.resumo;
-    legenda.textContent = textoInicial.legenda;
-    botao.textContent = 'Testar meu currículo';
-    listar(problemas, achar('problemas-exemplo'));
-  } else {
-    titulo.textContent = frase(problemas);
-    resumo.textContent = problemas.length
-      ? naoEhCurriculo(problemas)
-        ? 'O robô não achou e-mail, telefone, experiência nem formação. Se for mesmo o seu currículo, veja abaixo como arrumar.'
-        : problemas.some((p) => p.trechos.length > 0)
-          ? 'Toque nos itens sublinhados para ver onde estão no currículo.'
-          : 'Veja abaixo o que aconteceu e como arrumar.'
-      : 'Nome, e-mail, telefone e seções chegaram inteiros e na ordem. Agora é com o que está escrito.';
-    legenda.textContent =
-      totalDePaginas > leitura.paginas.length
-        ? `Li as ${leitura.paginas.length} primeiras páginas de ${totalDePaginas}.`
-        : leitura.trechos.length > 0
-          ? 'A linha azul é o caminho que o robô fez.'
-          : 'Sem linha azul: o robô não achou texto nenhum aqui.';
-    botao.textContent = 'Testar outro';
-    listar(problemas, achar('problemas'));
-    titulo.focus({ preventScroll: true });
-    scrollTo({ top: 0, behavior: semMovimento.matches ? 'auto' : 'smooth' });
-  }
+function abrirResultado(lido: Lido) {
+  const analise = colocar(lido);
+  const { leitura, totalDePaginas } = lido;
+  const texto = textoCorrido(leitura.trechos);
+  mudarEstado('resultado');
+  cena.classList.toggle('limpo', analise.mudancas.length === 0);
+  titulo.textContent = frase(analise.mudancas);
+  resumo.textContent = naoEhCurriculo(analise.mudancas)
+    ? 'Não achei e-mail, telefone, experiência nem formação. Se for mesmo o seu currículo, veja como arrumar.'
+    : analise.mudancas.length > 1
+      ? 'Da mais importante para a menos importante, uma por vez.'
+      : '';
+  legenda.textContent =
+    totalDePaginas > leitura.paginas.length
+      ? `Li as ${leitura.paginas.length} primeiras páginas de ${totalDePaginas}.`
+      : leitura.trechos.length > 0
+        ? 'A linha azul é o caminho que o robô fez.'
+        : 'Sem linha azul: o robô não achou texto nenhum aqui.';
+  mudancas.abrir(
+    analise,
+    leitura.trechos.length > 0 && !emPortugues(texto)
+      ? 'Este currículo não está em português, então conferi só a leitura, não as frases.'
+      : '',
+  );
+  vaga.abrir(texto);
+  abrirAba('mudar');
+  titulo.focus({ preventScroll: true });
+  scrollTo({ top: 0, behavior: semMovimento.matches ? 'auto' : 'smooth' });
   void ler(true);
 }
 
@@ -204,13 +228,12 @@ const naoEhCurriculo = (problemas: Problema[]) =>
   ['email', 'telefone'].every((id) => problemas.some((p) => p.id === id)) &&
   problemas.some((p) => p.id === 'secoes' && p.titulo.includes(' nem '));
 
-function frase(problemas: Problema[]) {
-  if (naoEhCurriculo(problemas)) return 'Isto é mesmo um currículo?';
-  if (problemas[0]?.id === 'foto' || problemas[0]?.id === 'fonte') return 'O robô não leu quase nada';
-  if (problemas.length === 0) return 'O robô leu tudo certo';
-  if (problemas.every((p) => !p.grave))
-    return problemas.length === 1 ? 'O robô leu bem, com uma ressalva' : `O robô leu bem, com ${problemas.length} ressalvas`;
-  return problemas.length === 1 ? 'Uma coisa deu errado na leitura' : `${problemas.length} coisas deram errado na leitura`;
+function frase(lista: Problema[]) {
+  const de = deExemplo ? 'neste currículo' : 'no seu currículo';
+  if (naoEhCurriculo(lista)) return 'Isto é mesmo um currículo?';
+  if (lista[0]?.id === 'foto' || lista[0]?.id === 'fonte') return 'O robô não leu quase nada';
+  if (lista.length === 0) return `Não achei nada para mudar ${de}`;
+  return lista.length === 1 ? `Uma coisa para mudar ${de}` : `${lista.length} coisas para mudar ${de}`;
 }
 
 async function receber(arquivo: File | undefined) {
@@ -231,7 +254,9 @@ async function receber(arquivo: File | undefined) {
         `Este PDF tem mais de ${LIMITE_MB} MB. Muitos sistemas recusam bem antes disso. Exporte uma versão mais leve.`,
       );
     const novo = await lerPdf(await arquivo.arrayBuffer());
-    if (minhaRodada === rodada) colocar(novo, false);
+    if (minhaRodada !== rodada) return;
+    deExemplo = false;
+    abrirResultado(novo);
   } catch (e) {
     if (minhaRodada !== rodada) return;
     const { ErroDeLeitura } = await carregarLeitor().catch(() => ({ ErroDeLeitura: undefined }));
@@ -247,14 +272,34 @@ async function receber(arquivo: File | undefined) {
 }
 
 /** O exemplo já vem lido (scripts/gerar-pronto.mjs). Assim a primeira tela não espera o leitor de PDF. */
-function abrirExemplo() {
+function lerExemplo(): Lido {
   rodada++;
+  deExemplo = true;
   cena.classList.remove('abrindo');
   const { largura, altura } = exemplo.paginas[0]!;
   const desenho = new Image(largura, altura);
   desenho.src = `${import.meta.env.BASE_URL}exemplo.webp`;
   desenho.alt = 'Currículo inventado de Marina Duarte, com duas colunas';
-  colocar({ leitura: exemplo, desenhos: [desenho], invisiveis: [], totalDePaginas: 1 }, true);
+  return { leitura: exemplo, desenhos: [desenho], invisiveis: [], totalDePaginas: 1 };
+}
+
+/** Três mudanças bastam para mostrar o que a pessoa vai receber. */
+const NA_AMOSTRA = ['fraca', 'soletrado', 'semMes'];
+
+function abrirComeco() {
+  const analise = colocar(lerExemplo());
+  mudarEstado('exemplo');
+  titulo.textContent = textoInicial.titulo;
+  resumo.textContent = textoInicial.resumo;
+  legenda.textContent = textoInicial.legenda;
+  achar('amostra').replaceChildren(
+    ...NA_AMOSTRA.flatMap((id) => analise.mudancas.find((m) => m.id === id) ?? []).map((m) =>
+      criar('li', '', criar('h3', '', m.titulo), ...corpoDaMudanca({ ...m, outras: [] }, false)),
+    ),
+  );
+  achar('ver-exemplo').textContent = `Ver as ${analise.mudancas.length} mudanças do exemplo`;
+  abrirAba('lido');
+  void ler(true);
 }
 
 /** Lê o PDF do exemplo sem mostrar nada: o leitor fica carregado e a página funciona até sem internet. */
@@ -267,24 +312,27 @@ async function aquecer() {
 entrada.addEventListener('change', () => void receber(entrada.files?.[0]));
 achar('voltar').addEventListener('click', () => {
   erro.hidden = true;
-  abrirExemplo();
+  abrirComeco();
+  scrollTo({ top: 0 });
 });
+achar('ver-exemplo').addEventListener('click', () => {
+  erro.hidden = true;
+  abrirResultado(lerExemplo());
+});
+achar('abas').addEventListener('keydown', (e) => {
+  const passo = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!passo) return;
+  const aba = ABAS[(ABAS.indexOf(abaAtual) + passo + ABAS.length) % ABAS.length]!;
+  abrirAba(aba);
+  achar(`aba-${aba}`).focus();
+});
+for (const aba of ABAS) achar(`aba-${aba}`).addEventListener('click', () => abrirAba(aba));
 for (const radio of document.querySelectorAll('input[name=modo]')) radio.addEventListener('change', () => void ler(true));
 lido.addEventListener('pointerleave', () => caminho?.marcar([]));
 
-achar('copiar').addEventListener('click', async (evento) => {
-  const quem = evento.currentTarget as HTMLButtonElement;
-  try {
-    await navigator.clipboard.writeText(
-      emOrdem()
-        .map((t) => t.texto)
-        .join('\n'),
-    );
-    quem.textContent = 'Texto copiado';
-  } catch {
-    quem.textContent = 'O navegador não deixou copiar';
-  }
-  setTimeout(() => (quem.textContent = 'Copiar este texto'), 2200);
+achar<HTMLButtonElement>('copiar').addEventListener('click', (e) => {
+  const texto = emOrdem().map((t) => t.texto);
+  void copiar(e.currentTarget as HTMLButtonElement, texto.join('\n'));
 });
 
 let dentro = 0;
@@ -303,7 +351,7 @@ addEventListener('drop', (e) => {
   void receber(e.dataTransfer?.files[0]);
 });
 
-abrirExemplo();
+abrirComeco();
 const depoisDeAbrir = () => setTimeout(() => void aquecer().catch(() => undefined), 200);
 if (document.readyState === 'complete') depoisDeAbrir();
 else addEventListener('load', depoisDeAbrir, { once: true });

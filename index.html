@@ -30,8 +30,8 @@
         <div class="fala">
           <h1 id="titulo" tabindex="-1">O robô da vaga consegue ler seu currículo?</h1>
           <p id="resumo">
-            Muita empresa usa um sistema que lê o PDF antes de uma pessoa. Neste exemplo, o e-mail e o telefone sumiram. Veja o
-            que ele lê no seu.
+            Muita empresa usa um sistema que lê o PDF antes de uma pessoa. Veja o que ele lê no seu e o que mudar, frase por
+            frase.
           </p>
 
           <input class="so-leitor" type="file" id="arquivo" accept="application/pdf,.pdf" />
@@ -39,8 +39,7 @@
           <p class="garantia" id="garantia">PDF, sem cadastro. O arquivo não sai do seu aparelho.</p>
           <p class="erro" id="erro" role="alert" hidden></p>
 
-          <ol class="problemas" id="problemas" hidden></ol>
-          <button class="ligacao" type="button" id="voltar" hidden>Voltar para o exemplo</button>
+          <button class="ligacao" type="button" id="voltar" hidden>Voltar para o início</button>
         </div>
 
         <figure class="folha" id="folha" aria-label="Currículo com o caminho da leitura">
@@ -48,7 +47,7 @@
           <figcaption id="legenda">Currículo inventado. Em azul, o que o robô leu.</figcaption>
         </figure>
 
-        <div class="robo">
+        <div class="robo" id="robo">
           <div class="saudacao">
             <svg class="cara" viewBox="0 0 96 76" aria-hidden="true">
               <path class="antena" d="M48 16V6" />
@@ -61,23 +60,54 @@
               </g>
               <path class="boca" d="M39 61h18" />
             </svg>
-            <p class="balao" aria-live="polite">Seu nome é <strong id="nome-lido">…</strong></p>
+            <p class="balao" id="balao" aria-live="polite">Seu nome é …</p>
           </div>
 
           <div class="papel">
-            <div class="modos" role="radiogroup" aria-label="Jeito de ler">
-              <label><input type="radio" name="modo" value="arquivo" checked /><span>Um robô lê assim</span></label>
-              <label><input type="radio" name="modo" value="linha" /><span>Outro robô lê assim</span></label>
+            <div class="abas" id="abas" role="tablist" aria-label="Resultado" hidden>
+              <button type="button" role="tab" id="aba-mudar" aria-controls="painel-mudar">O que mudar</button>
+              <button type="button" role="tab" id="aba-vaga" aria-controls="painel-vaga">Vaga</button>
+              <button type="button" role="tab" id="aba-lido" aria-controls="painel-lido">O que ele leu</button>
             </div>
-            <ol class="lido" id="lido" tabindex="0" aria-label="Texto que o robô leu"></ol>
-            <button class="ligacao" type="button" id="copiar">Copiar este texto</button>
+
+            <div class="painel" id="painel-mudar" role="tabpanel" aria-labelledby="aba-mudar" hidden>
+              <div class="mudanca" id="mudanca"></div>
+              <div class="passos">
+                <button class="botao" type="button" id="proxima">Próxima mudança</button>
+                <button class="ligacao" type="button" id="anterior">Anterior</button>
+                <span id="conta"></span>
+              </div>
+            </div>
+
+            <div class="painel" id="painel-vaga" role="tabpanel" aria-labelledby="aba-vaga" hidden>
+              <div id="pedir-vaga">
+                <label for="texto-da-vaga">Cole o texto da vaga. Ele também não sai do seu aparelho.</label>
+                <textarea id="texto-da-vaga" rows="9" spellcheck="false"></textarea>
+                <p class="erro" id="aviso-da-vaga" role="alert" hidden></p>
+                <div class="acoes">
+                  <button class="botao" type="button" id="comparar">Comparar</button>
+                  <button class="ligacao" type="button" id="vaga-de-exemplo">Usar uma vaga de exemplo</button>
+                </div>
+              </div>
+              <div id="resposta-da-vaga" hidden></div>
+            </div>
+
+            <div class="painel" id="painel-lido">
+              <div class="modos" role="radiogroup" aria-label="Jeito de ler">
+                <label><input type="radio" name="modo" value="arquivo" checked /><span>Um robô lê assim</span></label>
+                <label><input type="radio" name="modo" value="linha" /><span>Outro robô lê assim</span></label>
+              </div>
+              <ol class="lido" id="lido" tabindex="0" aria-label="Texto que o robô leu"></ol>
+              <button class="ligacao" type="button" id="copiar">Copiar este texto</button>
+            </div>
           </div>
         </div>
       </section>
 
       <section class="explica" id="explica-exemplo">
-        <h2>O que deu errado neste exemplo</h2>
-        <ol class="problemas em-colunas" id="problemas-exemplo"></ol>
+        <h2>O que mudar neste exemplo</h2>
+        <ol class="amostra" id="amostra"></ol>
+        <button class="botao" type="button" id="ver-exemplo">Ver todas as mudanças</button>
       </section>
 
       <section class="duvidas">
@@ -98,7 +128,8 @@
         <div>
           <h2>Por que não tem nota?</h2>
           <p>
-            Porque seria inventada. Nenhum site sabe a nota que a empresa dá. O que dá para saber é se o texto chegou inteiro.
+            Porque seria inventada. Nenhum site sabe a nota que a empresa dá. O que dá para saber é se o texto chegou inteiro e
+            quais frases não contam o que você fez.
           </p>
         </div>
       </section>

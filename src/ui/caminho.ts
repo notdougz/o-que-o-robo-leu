@@ -26,6 +26,7 @@ export class Caminho {
     total: number;
   }[] = [];
   private quadro = 0;
+  private marcados: Trecho[] = [];
 
   constructor(paginas: Pagina[]) {
     this.folhas = paginas.map(({ largura, altura }) => {
@@ -69,6 +70,7 @@ export class Caminho {
       folha.replaceChildren(linha, riscos, criar('g', 'sumidos'), criar('g', 'marcas'), olho);
       return { linha, olho, passos, pontos, total };
     });
+    this.marcar(this.marcados);
   }
 
   /** Anda pelo caminho inteiro e avisa a cada trecho lido. Sem animação, mostra o fim direto. */
@@ -142,6 +144,7 @@ export class Caminho {
   }
 
   marcar(trechos: Trecho[]) {
+    this.marcados = trechos;
     this.folhas.forEach((folha, pagina) => {
       const grupo = folha.querySelector('.marcas');
       grupo?.replaceChildren(
