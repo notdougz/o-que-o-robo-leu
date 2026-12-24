@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Mostra o texto que o sistema da vaga consegue ler do seu currículo. Roda inteiro no navegador.",
+  "description": "Mostra o que o sistema da vaga consegue ler do seu currículo e o que mudar nele. Roda inteiro no navegador.",
   "scripts": {
     "predev": "node scripts/copiar-pdfjs.mjs",
     "dev": "vite",
