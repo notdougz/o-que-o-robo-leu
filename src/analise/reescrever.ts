@@ -1,15 +1,14 @@
-import { separar } from './frases';
-import { ehInfinitivo, ehPassado, noPassado, pedeFiz, verboDoNome } from './verbos';
-
 import type { Parte } from '../leitura/tipos';
+import { separar } from './frases';
+import { ehInfinitivo, ehPassado, ficaPronto, noPassado, pedeFiz, trazerParaHoje, verboDoNome } from './verbos';
 
 export interface Troca {
   partes: Parte[];
   titulo: string;
   /** Por que a frase de antes é fraca. */
   porque: string;
-  /** A frase era comprida e só a primeira ideia foi reescrita. */
-  cortada?: boolean;
+  /** O que ficou de fora quando a frase era comprida e só a primeira ideia foi reescrita. */
+  sobra?: string;
 }
 
 const RESPONSAVEL = /^(?:eu\s+)?(?:ser\s+|fui\s+|era\s+|sou\s+)?respons[aá]vel\s+(por|pelo|pela|pelos|pelas|no|na|em|de)\s+/i;
@@ -109,7 +108,7 @@ const PELO_ASSUNTO: Pergunta[] = [
   [/p[uú]blico|visitantes?|h[oó]spedes?|passageiros/i, quantos('cerca de ', 'pessoas por dia', 'quantas')],
   [/chamados?|pedidos?|atendimentos/i, quantos('cerca de ', 'por dia')],
   [/liga[cç][oõ]es|entregas?|encomendas?|refei[cç][oõ]es|salas?|quartos?|banheiros?/i, quantos('cerca de ', 'por dia', 'quantas')],
-  [/equipes?|times?|funcion[aá]rios|colaboradores|vendedores|estagi[aá]rios/i, quantos('', 'pessoas ao todo', 'quantas')],
+  [/equipes?|times?/i, quantos('com ', 'pessoas', 'quantas')],
   [/estoques?|almoxarifado/i, quantos('com cerca de ', 'itens')],
   [/mercadorias?|produtos?|materia(l|is)|pe[cç]as?|itens/i, quantos('cerca de ', 'itens por dia')],
   [/caixas?/i, quantos('com cerca de R$ ', 'por dia', 'quanto')],
@@ -120,27 +119,46 @@ const PELO_ASSUNTO: Pergunta[] = [
   [/reuni[oõ]es|visitas?/i, quantos('cerca de ', 'por semana', 'quantas')],
 ]; // prettier-ignore
 
-const RESULTADO: Parte[] = ['. Resultado: ', { falta: 'o que melhorou' }];
+/** Gente se conta antes do nome: "treinei [quantos] vendedores". */
+const GENTE =
+  /^(funcion[aá]ri[oa]s|colaboradores|vendedor[ea]s|estagi[aá]ri[oa]s|atendentes|operadores|aprendizes|auxiliares|candidat[oa]s)$/i;
 
 /** A pergunta que cabe em uma tarefa só: "emiti notas fiscais" pede quantas por mês. */
-function perguntaDaTarefa(tarefa: string): Parte[] | undefined {
+function perguntarDaTarefa(tarefa: string): Parte[] | undefined {
   const [verbo = '', ...resto] = tarefa.split(/\s+/);
-  const peloVerbo = PELO_VERBO.find(([busca]) => busca.test(verbo));
-  if (peloVerbo) return peloVerbo[1].length ? peloVerbo[1] : undefined;
+  const limpas = resto.slice(0, 3).map((palavra) => palavra.replace(/[,.;]$/, ''));
+
+  const gente = limpas.findIndex((p) => GENTE.test(p));
+  if (gente >= 0) {
+    const depois = resto.join(' ').replace(/^(os|as) /, '');
+    return [`${verbo} `, { falta: /as$/.test(limpas[gente]!) ? 'quantas' : 'quantos' }, ` ${depois}`];
+  }
+
+  const pergunta = perguntaPeloVerbo(verbo) ?? perguntaPeloAssunto(verbo, limpas);
+  if (!pergunta || pergunta.length === 0) return undefined;
+  // "Gerenciei a equipe de vendas e o planejamento": o número fica na equipe, antes do segundo assunto.
+  const [, assunto = '', outro = ''] = /^(.+?)( e (?:o|a|os|as) .+)?$/u.exec(resto.join(' ')) ?? [];
+  if (/equipe$/.test(assunto) && pergunta[0] === ', com ')
+    return [`${verbo} ${assunto} de `, ...pergunta.slice(1), outro].filter((p) => p !== '');
+  return [`${verbo} ${assunto}`, ...pergunta, outro && `,${outro}`].filter((p) => p !== '');
+}
+
+const perguntaPeloVerbo = (verbo: string) => PELO_VERBO.find(([busca]) => busca.test(verbo))?.[1];
+
+function perguntaPeloAssunto(verbo: string, palavras: string[]): Parte[] | undefined {
   const todoDia = /^(atendi|recebi|acompanhei|fiz|orientei|transportei|entreguei)$/i.test(verbo);
   // Só vale se o assunto é o que vem logo depois do verbo: em "garanti a satisfação do cliente", não é o cliente.
-  for (const palavra of resto.slice(0, 3)) {
-    const limpa = palavra.replace(/[,.;]$/, '');
-    if (/^(clientes?|pacientes?|fornecedores)$/i.test(limpa))
-      return quantos('cerca de ', todoDia && !/^forn/i.test(limpa) ? 'por dia' : 'por mês');
-    const achada = PELO_ASSUNTO.find(([busca]) => new RegExp(`^(${busca.source})$`, 'i').test(limpa));
+  for (const palavra of palavras) {
+    if (/^(clientes?|pacientes?|fornecedores)$/i.test(palavra))
+      return quantos('cerca de ', todoDia && !/^forn/i.test(palavra) ? 'por dia' : 'por mês');
+    const achada = PELO_ASSUNTO.find(([busca]) => new RegExp(`^(${busca.source})$`, 'i').test(palavra));
     if (achada) return achada[1];
   }
   return undefined;
 }
 
-/** Termina a frase com o que falta para ela virar prova: um número ou o que mudou. */
-export function completar(texto: string, fim: Parte[] = RESULTADO): Parte[] {
+/** Põe na frase o que falta para ela virar prova: um número, junto do que ele conta, ou o que mudou. */
+export function completar(texto: string): Parte[] {
   if (temNumero(texto)) return [texto, '.'];
   const tarefas = texto.split(/(?=(?:, | e )\p{Ll}+)/u).reduce<string[]>((lista, pedaco) => {
     const verbo = /^(?:, | e )(\p{Ll}+)/u.exec(pedaco)?.[1];
@@ -150,14 +168,21 @@ export function completar(texto: string, fim: Parte[] = RESULTADO): Parte[] {
   }, []);
   // De trás para a frente: a pergunta no fim da frase é a mais fácil de ler.
   for (let i = tarefas.length - 1; i >= 0; i--) {
-    const pergunta = perguntaDaTarefa(tarefas[i]!.replace(/^(, | e )/, ''));
-    if (!pergunta) continue;
+    const [liga, tarefa] = [/^(?:, | e )?/.exec(tarefas[i]!)![0], tarefas[i]!.replace(/^(, | e )/, '')];
+    const partes = perguntarDaTarefa(tarefa);
+    if (!partes) continue;
+    const [comeco, ...resto] = partes as [string, ...Parte[]];
     const depois = tarefas.slice(i + 1).join('');
-    return [tarefas.slice(0, i + 1).join(''), ...pergunta, depois ? depois.replace(/^ e /, ', e ') : '', '.'].filter(
+    // Com a pergunta no meio, "e" pede vírgula para as tarefas não se misturarem.
+    const emenda =
+      resto.length > 1 && typeof resto.at(-1) === 'string' && /por (dia|mês|semana)$|pessoas$/.test(String(resto.at(-1)));
+    return [tarefas.slice(0, i).join('') + liga + comeco, ...resto, emenda ? depois.replace(/^ e /, ', e ') : depois, '.'].filter(
       (p) => p !== '',
     );
   }
-  return [texto, ...fim, '.'];
+  // O que se faz uma vez e fica pronto mostra valor pelo que mudou depois.
+  const ultimo = /^(?:, | e )?(\p{L}+)/u.exec(tarefas.at(-1)!)?.[1] ?? '';
+  return ficaPronto(ultimo) ? [texto, '. Com isso, ', { falta: 'o que mudou, com número' }, '.'] : [texto, '.'];
 }
 
 const LIMITE = 120;
@@ -170,8 +195,12 @@ function primeiraIdeia(texto: string) {
   return corte > 40 ? frase.slice(0, corte) : frase;
 }
 
-const PELA_TAREFA = ['Comece pelo que você fez', 'A frase começa pelo nome da tarefa. O verbo mostra que foi você.'] as const;
-const SUA_PARTE: Parte[] = ['. Minha parte: ', { falta: 'o que você fez' }];
+const PELA_TAREFA = [
+  'Comece a frase pelo verbo',
+  'O nome da tarefa cabe em qualquer pessoa. O verbo mostra que é você quem faz.',
+] as const;
+const FAZENDO: Parte[] = [', ', { falta: 'fazendo o quê' }];
+const COM_QUE_FREQUENCIA: Parte[] = [', ', { falta: 'quantas vezes por dia ou por semana' }];
 
 /** "Controlei estoque" pede artigo, e "atendi o cliente" foi mais de um. */
 const arredondar = (texto: string) =>
@@ -188,13 +217,23 @@ function montar(texto: string, titulo: string, porque: string, fim?: Parte[]): T
 }
 
 /** Reescreve a frase fraca com um verbo na frente. Frase que já começa bem não volta. */
-export function reescrever(original: string): Troca | undefined {
+export function reescrever(original: string, trabalhoAtual = false): Troca | undefined {
   const inteira = original.replace(ROTULO, '').replace(/[\s.;,:]+$/, '');
   const texto = primeiraIdeia(inteira);
   const troca = trocar(texto);
   // Quem já escreveu do jeito certo não precisa de conselho.
   if (!troca || emTexto(troca.partes).replace(/\.$/, '') === inteira) return undefined;
-  return texto.length < inteira.length - 12 ? { ...troca, cortada: true } : troca;
+  if (trabalhoAtual) {
+    const comeco = troca.partes[0];
+    // Só o primeiro verbo decide o tempo, e a frase inteira acompanha.
+    const hoje = typeof comeco === 'string' && trazerParaHoje(comeco) !== comeco;
+    if (hoje) troca.partes = troca.partes.map((p, i) => (typeof p === 'string' ? trazerParaHoje(p, i > 0) : p));
+  }
+  const sobra = inteira
+    .slice(texto.length)
+    .replace(/^[\s,;.(]+|^\s*e /, '')
+    .replace(/^incluindo /, '');
+  return sobra.length > 12 ? { ...troca, sobra } : troca;
 }
 
 function trocar(texto: string): Troca | undefined {
@@ -208,7 +247,12 @@ function trocar(texto: string): Troca | undefined {
     const frase = verbo
       ? `Ajudei a ${minuscula(verbo)}`
       : `Ajudei ${/^(ao|à|aos|às)$/.test(p) ? ARTIGO[p] : p === 'a' ? 'a ' : `${p} `}${resto}`;
-    return montar(frase, 'Diga qual foi a sua parte', 'Ajudar pode ser pouco ou muito. Quem lê não tem como saber.', SUA_PARTE);
+    return montar(
+      frase,
+      'Diga qual foi a sua parte',
+      'Ajudar pode ser pouco ou muito. Quem lê não tem como saber.',
+      verbo ? COM_QUE_FREQUENCIA : FAZENDO,
+    );
   }
 
   const participei = PARTICIPEI.exec(texto);
@@ -217,7 +261,7 @@ function trocar(texto: string): Troca | undefined {
       `Participei ${COM_DE[participei[1]!.toLowerCase()]} ${texto.slice(participei[0].length)}`,
       'Diga qual foi a sua parte',
       'Participar pode ser pouco ou muito. Quem lê não tem como saber.',
-      SUA_PARTE,
+      FAZENDO,
     );
 
   if (SUPORTE.test(texto)) return montar(`Dei ${minuscula(texto)}`, ...PELA_TAREFA);
@@ -226,7 +270,7 @@ function trocar(texto: string): Troca | undefined {
       `Dei ${minuscula(texto)}`,
       'Diga qual foi a sua parte',
       'Apoiar pode ser pouco ou muito. Quem lê não tem como saber.',
-      SUA_PARTE,
+      FAZENDO,
     );
 
   const responsavel = RESPONSAVEL.exec(texto);
@@ -243,16 +287,25 @@ function trocar(texto: string): Troca | undefined {
       .replace(/^n([oa])$/, 'd$1');
     return montar(
       comecarComVerbo(resto, noPassado) ?? `Cuidei ${p} ${resto}`,
-      'Troque "responsável por" pelo que você fez',
-      'Quem lê fica sabendo qual era a tarefa, mas não o que você fez com ela.',
+      'Troque "responsável por" por um verbo',
+      'Ser responsável não diz se você fez. O verbo diz.',
     );
   }
 
   const atuei = ATUEI.exec(texto);
   if (atuei) {
-    const verbo = comecarComVerbo(texto.slice(atuei[0].length), noPassado);
+    const resto = texto
+      .slice(atuei[0].length)
+      .replace(/(, | e )(?:em|no|na|nos|nas) (?=(\p{L}+))/gu, (tudo, liga: string, nome: string) =>
+        verboDoNome(nome) ? liga : tudo,
+      );
+    const verbo = comecarComVerbo(resto, noPassado);
     return verbo
-      ? montar(verbo, 'Troque "atuei" pelo que você fez', 'Atuar serve para qualquer trabalho. O verbo da tarefa mostra o seu.')
+      ? montar(
+          verbo,
+          'Troque "atuei" pelo verbo da tarefa',
+          'Atuar serve para qualquer trabalho. O verbo da tarefa mostra o seu.',
+        )
       : undefined;
   }
 
@@ -261,14 +314,14 @@ function trocar(texto: string): Troca | undefined {
   if (escondida && verboDoNome(escondida.split(/\s/)[0]!))
     return montar(
       comecarComVerbo(escondida, noPassado)!,
-      'Vá direto ao que você fez',
+      'Tire o "realizar" do caminho',
       '"Realizar" só empurra para depois o verbo que interessa.',
     );
 
   const verbo = comecarComVerbo(texto, noPassado);
   if (!verbo) return undefined;
   if (ehInfinitivo(texto.split(/\s/)[0]!))
-    return montar(verbo, 'Conte o que você fez', 'Assim parece a descrição da vaga, e não o seu trabalho.');
+    return montar(verbo, 'Conte em primeira pessoa', 'Assim parece a descrição da vaga, e não o seu trabalho.');
   return montar(verbo, ...PELA_TAREFA);
 }
 

@@ -220,9 +220,45 @@ export function ehInfinitivo(palavra: string) {
   return /^\p{Ll}{2,}([aei]r|por)$/u.test(p) && !NAO_SAO_VERBOS.has(p);
 }
 
-/** Primeira pessoa do passado: "organizar" vira "organizei", "cadastrar" vira "cadastrei", "aplicar" vira "apliquei". */
+const NO_PRESENTE: Record<string, string> = {
+  dar: 'dou',
+  dizer: 'digo',
+  estar: 'estou',
+  expedir: 'expeço',
+  fazer: 'faço',
+  ler: 'leio',
+  mediar: 'medeio',
+  intermediar: 'intermedeio',
+  medir: 'meço',
+  obter: 'obtenho',
+  poder: 'posso',
+  prevenir: 'previno',
+  saber: 'sei',
+  ser: 'sou',
+  trazer: 'trago',
+  vir: 'venho',
+};
+
+/** O que se faz uma vez e fica pronto. No trabalho atual continua no passado: "implantei", e não "implanto". */
+const FICA_PRONTO = new Set(
+  (
+    'aumentar automatizar construir criar desenvolver diminuir estruturar garantir implantar implementar lançar melhorar migrar otimizar padronizar ' +
+    'reduzir refatorar'
+  ).split(' '),
+);
+
+/** De "conferi" de volta para "conferir". Enche conforme os verbos são usados. */
+const infinitivos = new Map<string, string>();
+
+/** Primeira pessoa do passado: "organizar" vira "organizei", "aplicar" vira "apliquei". */
 export function noPassado(verbo: string): string {
   const v = sentido(verbo);
+  const pronto = conjugarNoPassado(v);
+  infinitivos.set(pronto, v);
+  return pronto;
+}
+
+function conjugarNoPassado(v: string) {
   const irregular = IRREGULARES[v];
   if (irregular) return irregular;
   const raiz = v.slice(0, -2);
@@ -234,6 +270,42 @@ export function noPassado(verbo: string): string {
   return `${raiz}i`;
 }
 
+/** Primeira pessoa do presente: "organizo", "confiro", "distribuo", "corrijo". */
+export function noPresente(verbo: string): string {
+  const v = sentido(verbo);
+  const irregular = NO_PRESENTE[v];
+  if (irregular) return irregular;
+  const raiz = v.slice(0, -2);
+  if (/por$/.test(v) && v.length < 9) return `${v.slice(0, -2)}onho`;
+  if (/(^|[a-z])ver$/.test(v) && /^(pre|re)?ver$/.test(v)) return `${raiz}ejo`;
+  if (/ter$/.test(v) && /^(man|con|ob|re|de)?ter$/.test(v)) return `${raiz}enho`;
+  if (/ear$/.test(v)) return `${v.slice(0, -3)}eio`;
+  if (/cer$/.test(v)) return `${v.slice(0, -3)}ço`;
+  if (/zir$/.test(v)) return `${raiz}o`;
+  if (/air$/.test(v)) return `${raiz}io`;
+  if (/g[ei]r$/.test(v)) return `${v.slice(0, -3)}jo`;
+  if (/guir$/.test(v)) return `${v.slice(0, -4)}go`;
+  // "Conferir" vira "confiro", "servir" vira "sirvo": o "e" da raiz fecha.
+  if (/(fer|serv|vest|segu|sug|dig)ir$/.test(v)) return `${raiz.replace(/e(?=[^e]*$)/, 'i')}o`;
+  return `${raiz}o`;
+}
+
+/** Passa para o presente os verbos de uma frase já montada, se ela fala de tarefa que se repete. */
+export function trazerParaHoje(frase: string, meio = false): string {
+  const primeiro = infinitivos.get(sentido(/^\p{L}+/u.exec(frase)?.[0] ?? ''));
+  if (!meio && (!primeiro || FICA_PRONTO.has(primeiro))) return frase;
+  return frase.replace(/(^|, e |, | e )(\p{L}+)/gu, (tudo, antes: string, palavra: string) => {
+    const infinitivo = infinitivos.get(sentido(palavra));
+    if (!infinitivo || (meio && !antes)) return tudo;
+    const hoje = noPresente(infinitivo);
+    return antes + (antes ? hoje : hoje.charAt(0).toLocaleUpperCase('pt-BR') + hoje.slice(1));
+  });
+}
+
+export const ficaPronto = (passado: string) => FICA_PRONTO.has(infinitivos.get(sentido(passado)) ?? '');
+
 const PASSADOS = new Set([...Object.values(NOMES).map(noPassado), ...Object.values(IRREGULARES)]);
 /** "emiti", "conferi", "organizei": onde começa outra tarefa dentro da mesma frase. */
 export const ehPassado = (palavra: string) => PASSADOS.has(sentido(palavra)) || /^\p{Ll}{2,}ei$/u.test(palavra);
+for (const verbo of ['ajudar', 'cuidar', 'dar', 'participar', 'aumentar', 'diminuir', 'garantir', ...FICA_PRONTO])
+  noPassado(verbo);
