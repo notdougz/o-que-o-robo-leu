@@ -11,12 +11,16 @@ await servidor.listen();
 const navegador = await chromium.launch();
 try {
   const pagina = await navegador.newPage();
-  await pagina.goto('http://localhost:4190/icone.svg');
+  // Uma página vazia do mesmo endereço, para o leitor ter onde carregar as letras.
+  await pagina.route('**/vazia', (rota) =>
+    rota.fulfill({ contentType: 'text/html', body: '<!doctype html><title>vazia</title>' }),
+  );
+  await pagina.goto('http://localhost:4190/vazia');
   const arquivo = (await readFile('public/exemplo.pdf')).toString('base64');
   const { leitura, invisiveis, imagem } = await pagina.evaluate(async (base64) => {
     const { abrirPdf, acharInvisiveis } = await import('/src/leitura/pdf.ts');
     const aberto = await abrirPdf(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer);
-    const canvas = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+    const canvas = document.createElement('canvas');
     await aberto.desenhar(0, canvas, 1000);
     return {
       leitura: aberto.leitura,
