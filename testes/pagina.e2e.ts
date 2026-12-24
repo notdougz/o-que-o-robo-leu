@@ -4,8 +4,8 @@ test('o exemplo mostra o que o robô leu e o que mudar', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#balao')).toContainText('I D I O M A S');
   await expect(page.locator('.sumiu')).toHaveCount(2);
-  await expect(page.locator('#amostra li')).toHaveCount(3);
-  await page.getByRole('button', { name: 'Ver as 8 mudanças do exemplo' }).click();
+  await expect(page.locator('#amostra .nova')).toContainText('Recebi e conferi mercadorias');
+  await page.getByRole('button', { name: 'Ver as 8 mudanças deste exemplo' }).click();
   await expect(page.locator('#titulo')).toHaveText('8 coisas para mudar neste currículo');
   await expect(page.locator('#balao')).toHaveText('Seu e-mail sumiu');
   await expect(page.locator('.marca-texto')).toHaveCount(1);
@@ -19,7 +19,10 @@ test('uma mudança por vez, com a frase pronta para copiar', async ({ page, cont
   for (let i = 0; i < 5; i++) await page.locator('#proxima').click();
   await expect(page.locator('#conta')).toHaveText('6 de 8');
   await expect(page.locator('#mudanca del').first()).toHaveText('Recebimento e conferência de mercadorias.');
+  await page.getByRole('button', { name: 'Copiar frase' }).first().click();
+  await expect(page.getByText('Copiado. Falta preencher 1 espaço')).toBeVisible();
   await page.getByLabel('Complete: quantos').first().fill('300');
+  await expect(page.getByRole('button', { name: 'Copiar frase' }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Copiar frase' }).first().click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     'Recebi e conferi mercadorias, cerca de 300 itens por dia.',

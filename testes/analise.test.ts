@@ -4,6 +4,7 @@ import { acharPeriodos } from '../src/analise/datas';
 import { acharErros } from '../src/analise/ortografia';
 import { emTexto, reescrever } from '../src/analise/reescrever';
 import { acharPedidos, comparar, VAGA_DE_EXEMPLO } from '../src/analise/vaga';
+import { noPresente } from '../src/analise/verbos';
 import exemplo from '../src/exemplo.json';
 import type { Leitura, Trecho } from '../src/leitura/tipos';
 
@@ -79,10 +80,29 @@ describe('reescrever', () => {
     ['Responsável pela reposição de mercadorias e limpeza do setor', 'Repus mercadorias, cerca de [quantos] itens por dia, e limpei o setor.'],
     ['Controle de 6 mil itens no SAP', 'Controlei 6 mil itens no SAP.'],
     ['Triagem de pacientes', 'Fiz triagem de pacientes, cerca de [quantos] por dia.'],
-    ['Apoio à equipe médica em emergências', 'Ajudei a equipe médica em emergências. Minha parte: [o que você fez].'],
+    ['Apoio à equipe médica em emergências', 'Ajudei a equipe médica em emergências, [fazendo o quê].'],
   ])('%s', (antes, depois) => {
     expect(nova(antes)).toBe(depois);
   }); // prettier-ignore
+
+  it.each([
+    ['Gestão da equipe de vendas e do planejamento comercial', 'Gerencio a equipe de vendas, com [quantas] pessoas, e o planejamento comercial.'],
+    ['Treinamento de novos vendedores', 'Treino [quantos] novos vendedores.'],
+    ['Redução de custos com frete', 'Reduzi custos com frete, de [quanto era] para [quanto ficou].'],
+  ])('no trabalho atual, %s', (antes, depois) => {
+    expect(emTexto(reescrever(antes, true)!.partes)).toBe(depois);
+  }); // prettier-ignore
+
+  it('conjuga no presente', () => {
+    const verbos = 'conferir corrigir distribuir repor abastecer manusear fazer conduzir manter'.split(' ');
+    expect(verbos.map(noPresente).join(' ')).toBe('confiro corrijo distribuo reponho abasteço manuseio faço conduzo mantenho');
+  });
+
+  it('frase comprida avisa o que ficou de fora', () => {
+    const longa =
+      'Responsável pelo treinamento de novos vendedores e pela abertura de novas praças na região Sul do país, incluindo a definição de metas e a política de preços';
+    expect(reescrever(longa)?.sobra).toBe('a definição de metas e a política de preços');
+  });
 
   it('não mexe no que já conta o que a pessoa fez', () => {
     expect(nova('Reduzi o atraso das entregas de 11% para 4%')).toBeUndefined();
@@ -114,7 +134,16 @@ describe('analisar', () => {
     const fraca = por('fraca')!;
     expect(fraca.troca?.antes).toBe('Responsável pela reposição de mercadorias e limpeza do setor.');
     expect(fraca.trechos[0]?.texto).toBe(fraca.troca?.antes);
-    expect(emTexto(por('emailSemNome')!.troca!.depois)).toContain('joao.silva@');
+  });
+
+  it('do clichê sai só a palavra, e o resto da frase fica', () => {
+    const { antes, risca } = por('cliche')!.troca!;
+    expect(antes).toBe('Pessoa proativa e dinâmica.');
+    expect(risca).toEqual(['proativa']);
+  });
+
+  it('não sugere um endereço de e-mail pronto, que pode ser de outra pessoa', () => {
+    expect(por('emailSemNome')!.troca!.depois.filter((p) => typeof p === 'string')).toEqual(['@']);
   });
 
   it('currículo bom não recebe conselho', () => {
@@ -169,6 +198,12 @@ describe('comparar com a vaga', () => {
 
   it('salário e benefício não são requisito', () => {
     expect(nomes('Requisitos:\nExcel\nBenefícios:\nCurso de inglês\nPlano de saúde\nPLR')).toEqual(['Excel']);
+  });
+
+  it('título de parte da vaga não é requisito, e o nome sai inteiro', () => {
+    const vaga =
+      'Requisitos: Curso técnico em enfermagem completo, COREN ativo e CNH B. Experiência mínima de 6 meses em pronto atendimento. Diferenciais: BLS.';
+    expect(nomes(vaga)).toEqual(['Curso técnico em enfermagem', 'COREN', 'CNH B', 'Pronto atendimento', 'BLS']);
   });
 
   it('Node.js não vira JavaScript', () => {
