@@ -144,8 +144,10 @@ h1 {
   transition: background 0.15s;
 }
 
-.botao:hover {
-  background: var(--robo);
+@media (hover: hover) {
+  .botao:hover {
+    background: var(--robo);
+  }
 }
 
 .abrindo .botao {
@@ -407,8 +409,10 @@ h1 {
   visibility: hidden;
 }
 
-.lido li:hover {
-  background: var(--marca);
+@media (hover: hover) {
+  .lido li:hover {
+    background: var(--marca);
+  }
 }
 
 .lido li.marcado {
@@ -435,6 +439,7 @@ h1 {
   font-size: 1.22rem;
   font-weight: 700;
   line-height: 1.2;
+  text-wrap: balance;
   text-align: left;
 }
 
@@ -444,8 +449,10 @@ button.nome-do-problema {
   text-underline-offset: 0.18em;
 }
 
-button.nome-do-problema:hover {
-  color: var(--robo);
+@media (hover: hover) {
+  button.nome-do-problema:hover {
+    color: var(--robo);
+  }
 }
 
 .problemas p + p,
