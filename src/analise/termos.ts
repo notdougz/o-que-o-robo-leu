@@ -60,6 +60,9 @@ const ESTUDOS = `
 Ensino médio | segundo grau
 Ensino superior | graduação | superior completo | faculdade | universidade | centro universitário | bacharelado | licenciatura | tecnólogo
 Curso técnico | técnico em
+Pós-graduação | pós graduação | pós-graduado | pós-graduada
+MBA
+Mestrado | Doutorado
 `;
 
 const REGISTROS = `
@@ -120,8 +123,23 @@ Educação especial
 BNCC
 `;
 
+/** Lugares de trabalho: "trabalhei em", e não "trabalhei com". */
+const SETORES = `
+UTI | unidade de terapia intensiva
+Pronto-socorro | pronto socorro
+Pronto atendimento
+Centro cirúrgico
+Ambulatório
+Maternidade
+Home care
+Call center
+Telemarketing
+Almoxarifado
+Chão de fábrica
+`;
+
 /** A parte do currículo em que o termo cabe. */
-export type Lugar = 'habilidades' | 'formacao' | 'idiomas' | 'experiencia';
+export type Lugar = 'habilidades' | 'formacao' | 'idiomas' | 'experiencia' | 'setor';
 
 export interface Termo {
   nome: string;
@@ -153,6 +171,7 @@ export const TERMOS: Termo[] = [
   ...ler(IDIOMAS, 'idiomas'),
   ...ler(ESTUDOS, 'formacao'),
   ...ler(SABERES, 'experiencia'),
+  ...ler(SETORES, 'setor'),
 ];
 
 const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');

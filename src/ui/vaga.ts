@@ -1,7 +1,7 @@
 import { comparar, VAGA_DE_EXEMPLO, type Pedido } from '../analise/vaga';
 import type { Lugar } from '../analise/termos';
 import type { Parte } from '../leitura/tipos';
-import { achar, botao, copiar, criar } from './dom';
+import { achar, botao, continuarDe, copiar, criar, irParaRobo } from './dom';
 import { fraseEmTexto, fraseNova, vazias } from './lacunas';
 
 const emLista = (itens: string[]) => (itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}` : (itens[0] ?? ''));
@@ -24,6 +24,17 @@ const LUGARES: [Lugar, (nomes: string[]) => Parte[][]][] = [
         '.',
       ]),
   ],
+  [
+    'setor',
+    (nomes) =>
+      nomes.map((nome) => [
+        `Trabalhei em ${emMinuscula(nome)}, em `,
+        { falta: 'qual lugar' },
+        ': ',
+        { falta: 'o que você fez' },
+        '.',
+      ]),
+  ],
 ];
 
 /** O texto da vaga de um lado, o currículo do outro. Compara palavra com palavra, tudo na página. */
@@ -36,17 +47,16 @@ export class Vaga {
   private readonly aviso = achar('aviso-da-vaga');
 
   constructor(private readonly falar: (fala: string) => void) {
-    achar('comparar').addEventListener('click', () => this.comparar());
+    achar('comparar').addEventListener('click', () => this.comparar(true));
     achar('vaga-de-exemplo').addEventListener('click', () => {
       this.texto.value = VAGA_DE_EXEMPLO;
-      this.comparar();
+      this.comparar(true);
     });
   }
 
   abrir(curriculo: string) {
     this.curriculo = curriculo;
-    if (this.resposta.hidden) return;
-    this.comparar();
+    if (!this.resposta.hidden) this.comparar(false);
   }
 
   retomar() {
@@ -61,9 +71,9 @@ export class Vaga {
     this.texto.focus();
   }
 
-  private comparar() {
-    const { tem, falta } = comparar(this.texto.value, this.curriculo);
-    const total = tem.length + falta.length;
+  private comparar(porClique: boolean) {
+    const { tem, falta, abaixo } = comparar(this.texto.value, this.curriculo);
+    const total = tem.length + falta.length + abaixo.length;
     this.aviso.hidden = total > 0;
     this.aviso.textContent = this.texto.value.trim()
       ? 'Não achei requisitos neste texto. Cole a parte da vaga que lista o que ela pede.'
@@ -72,7 +82,9 @@ export class Vaga {
 
     this.fala =
       falta.length === 0
-        ? 'Seu currículo fala de tudo que eu achei na vaga'
+        ? abaixo.length > 0
+          ? `A vaga pede ${emMinuscula(abaixo[0]!.nome)} ${abaixo[0]!.pede}`
+          : 'Seu currículo fala de tudo que eu achei na vaga'
         : falta.length === 1
           ? `A vaga pede ${falta[0]!.nome}, e seu currículo não diz`
           : `A vaga pede ${falta.length} coisas que seu currículo não diz`;
@@ -80,6 +92,9 @@ export class Vaga {
     this.resposta.hidden = false;
     this.resposta.replaceChildren(
       ...(falta.length > 0 ? this.oQueFalta(falta) : []),
+      ...abaixo.map(({ nome, pede, diz }) =>
+        criar('p', 'conserto', `${nome}: a vaga pede ${pede}, e o seu currículo diz ${diz}. Se você já passou disso, atualize.`),
+      ),
       ...(tem.length > 0
         ? [criar('p', 'ja-tem', criar('strong', '', 'Você já tem: '), `${emLista(tem.map((p) => p.nome))}.`)]
         : []),
@@ -87,7 +102,9 @@ export class Vaga {
       botao('ligacao', 'Comparar com outra vaga', () => this.trocarDeVaga()),
     );
     this.retomar();
-    achar('robo').scrollIntoView({ block: 'nearest' });
+    if (!porClique) return;
+    continuarDe(this.resposta);
+    irParaRobo();
   }
 
   private oQueFalta(falta: Pedido[]) {

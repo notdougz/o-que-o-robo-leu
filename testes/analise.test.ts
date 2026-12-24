@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analisar } from '../src/analise';
+import { tirarCliches } from '../src/analise/cliches';
 import { acharPeriodos } from '../src/analise/datas';
 import { acharErros } from '../src/analise/ortografia';
 import { emTexto, reescrever } from '../src/analise/reescrever';
@@ -136,10 +137,27 @@ describe('analisar', () => {
     expect(fraca.trechos[0]?.texto).toBe(fraca.troca?.antes);
   });
 
-  it('do clichê sai só a palavra, e o resto da frase fica', () => {
+  it('frase que é só clichê sai inteira', () => {
     const { antes, risca } = por('cliche')!.troca!;
     expect(antes).toBe('Pessoa proativa e dinâmica.');
-    expect(risca).toEqual(['proativa']);
+    expect(risca).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'Técnica de enfermagem dedicada e com facilidade de aprender.',
+      ['dedicada', 'facilidade de aprender'],
+      'Técnica de enfermagem.',
+    ],
+    [
+      'Vendedora com experiência em calçados, proativa e dinâmica',
+      ['proativa', 'dinâmica'],
+      'Vendedora com experiência em calçados.',
+    ],
+    ['Sou uma pessoa dinâmica, comunicativa e organizada.', ['dinâmica', 'comunicativa', 'organizada'], ''],
+    ['Técnica com facilidade de aprender e cuidar de pessoas.', ['facilidade de aprender'], undefined],
+  ])('do clichê sai só a palavra, e a emenda não fica torta: %s', (frase, palavras, esperada) => {
+    expect(tirarCliches(frase, palavras)).toBe(esperada);
   });
 
   it('não sugere um endereço de e-mail pronto, que pode ser de outra pessoa', () => {
@@ -184,6 +202,7 @@ describe('datas e escrita', () => {
   it('corrige palavra sem acento e deixa a certa em paz', () => {
     expect(acharErros('Experiencia em logística')).toHaveLength(1);
     expect(acharErros('Experiência em logística')).toHaveLength(0);
+    expect(acharErros('Secretaria Municipal de Educação')).toHaveLength(0);
   });
 });
 
@@ -204,6 +223,29 @@ describe('comparar com a vaga', () => {
     const vaga =
       'Requisitos: Curso técnico em enfermagem completo, COREN ativo e CNH B. Experiência mínima de 6 meses em pronto atendimento. Diferenciais: BLS.';
     expect(nomes(vaga)).toEqual(['Curso técnico em enfermagem', 'COREN', 'CNH B', 'Pronto atendimento', 'BLS']);
+  });
+
+  it('jeito de ser e tarefa solta não viram requisito', () => {
+    const vaga =
+      'Experiência com vendas e que goste de resolver problemas. Prática em trabalhar em squad. Conhecimento de escrever bem. Conhecimento em facilidade com números.';
+    expect(nomes(vaga)).toEqual(['Vendas']);
+  });
+
+  it('cada pedido vai para o lugar certo do currículo', () => {
+    const lugares = acharPedidos('Requisitos: MBA, UTI, Excel e conhecimento em BPO').map((p) => [p.nome, p.lugar]);
+    expect(lugares).toEqual([['MBA', 'formacao'], ['UTI', 'setor'], ['Excel', 'habilidades'], ['BPO', 'experiencia']]); // prettier-ignore
+  });
+
+  it('nível menor do que a vaga pede não conta como "já tem"', () => {
+    const { tem, abaixo } = comparar('Inglês intermediário\nExcel avançado', 'Inglês: básico\nExcel avançado');
+    expect(tem.map((p) => p.nome)).toEqual(['Excel']);
+    expect(abaixo).toEqual([{ nome: 'Inglês', pede: 'intermediário', diz: 'básico' }]);
+  });
+
+  it('palavras soltas pelo currículo não provam o pedido', () => {
+    const vaga = 'Experiência com triagem neonatal';
+    expect(comparar(vaga, 'Triagem de pacientes. Curso de cuidado neonatal.').tem).toEqual([]);
+    expect(comparar(vaga, 'Fiz triagem neonatal por dois anos.').tem).toHaveLength(1);
   });
 
   it('Node.js não vira JavaScript', () => {

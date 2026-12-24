@@ -14,6 +14,8 @@ export interface Pedido {
 export interface Comparacao {
   tem: Pedido[];
   falta: Pedido[];
+  /** O currículo diz, mas com um nível menor do que a vaga pede. */
+  abaixo: { nome: string; pede: string; diz: string }[];
 }
 
 /** Uma vaga inventada, para quem quer ver como funciona antes de colar a sua. */
@@ -44,7 +46,13 @@ const BENEFICIO =
 
 /** "Experiência com roteirização de entregas": o que vem depois é o que a vaga quer. */
 const GATILHO =
-  /(?:experi[eê]ncia|viv[eê]ncia|conhecimentos?|dom[ií]nio|no[cç][oõ]es|pr[aá]tica|familiaridade|habilidade|curso|certifica[cç][aã]o)(?:\s+(?:pr[eé]via|comprovada|s[oó]lid[oa]s?|avan[cç]ad[oa]s?|b[aá]sic[oa]s?|intermedi[aá]ri[oa]s?|anterior|pr[aá]tica|t[eé]cnic[oa]s?|m[ií]nima|de \d+ (?:meses|anos?)))*\s+(?:com|em|no|na|nos|nas|de|do|da|dos|das|para)\s+(.+)/iu;
+  /(?:experi[eê]ncia|viv[eê]ncia|conhecimentos?|dom[ií]nio|no[cç][oõ]es|pr[aá]tica|familiaridade|curso|certifica[cç][aã]o)(?:\s+(?:pr[eé]via|comprovada|s[oó]lid[oa]s?|avan[cç]ad[oa]s?|b[aá]sic[oa]s?|intermedi[aá]ri[oa]s?|anterior|pr[aá]tica|t[eé]cnic[oa]s?|m[ií]nima|de \d+ (?:meses|anos?)))*\s+(?:com|em|no|na|nos|nas|de|do|da|dos|das|para)\s+(.+)/iu;
+
+/** Daqui em diante a frase já fala de outra coisa: "experiência com vendas e que goste de gente". */
+const OUTRA_IDEIA = /\s(?:e\s)?(?:que|como|para|ser[aá]|é|onde|pois|al[eé]m)\s|\.\s|;/u;
+/** "Resolver problemas" e "facilidade com números" não são coisa com que se trabalhou. */
+const NAO_E_COISA =
+  /^(?:\p{Ll}+(?:[aei]r|mos|ndo)|facilidade|capacidade|habilidade|vontade|interesse|disposi[cç][aã]o|boa|bom|muit[oa]|goste|saiba|tenha|seja)(?!\p{L})/u;
 
 const VAZIAS = new Set(
   'a o e as os um uma de do da dos das em no na nos nas com para por ao aos que se ou como mais ser ter outros outras area areas funcao funcoes cargo mercado empresa similar similares afins semelhante semelhantes anos ano minimo menos desejavel diferencial obrigatorio obrigatoria necessario nivel rotina rotinas atividades geral gerais equipe segmento ramo setor uso ferramentas sistemas processos avancado avancada basico basica intermediario intermediaria completo completa vaga trabalho dia'.split(
@@ -116,14 +124,19 @@ export function acharPedidos(vaga: string): Pedido[] {
 
     for (const m of linha.matchAll(/(?<![\p{L}\d])[A-Z][A-Z0-9]{1,5}(?:-\d+)?(?![\p{L}\d])/gu)) {
       if (SIGLAS_COMUNS.has(m[0]) || cobertas.has(raiz(m[0])) || linha === linha.toUpperCase()) continue;
-      daLinha.push({ nome: m[0], linha, lugar: 'habilidades', onde: n * 1000 + m.index });
+      daLinha.push({
+        nome: m[0],
+        linha,
+        lugar: m[0].startsWith('NR-') ? 'habilidades' : 'experiencia',
+        onde: n * 1000 + m.index,
+      });
       cobertas.add(raiz(m[0]));
     }
 
     const gatilho = GATILHO.exec(linha);
     if (gatilho) {
       const inicio = gatilho.index + gatilho[0].length - gatilho[1]!.length;
-      for (const pedaco of gatilho[1]!.split(/,|;|:|\/|\(|\)|\.\s|\.$|\s(?:e|ou|e\/ou|para|que|como|será|é)\s/u)) {
+      for (const pedaco of gatilho[1]!.split(OUTRA_IDEIA)[0]!.split(/,|:|\/|\(|\)|\.$|\s(?:e|ou|e\/ou)\s/u)) {
         const nome = (GATILHO.exec(pedaco)?.[1] ?? pedaco)
           .trim()
           .replace(/^(?:com|em|no|na|nos|nas|de|do|da|dos|das|a|o|as|os)\s+/i, '')
@@ -133,6 +146,7 @@ export function acharPedidos(vaga: string): Pedido[] {
           pesam.length === 0 ||
           palavras(nome).length > 4 ||
           /\d|^disponib/i.test(nome) ||
+          NAO_E_COISA.test(nome) ||
           pesam.some((p) => cobertas.has(raiz(p)))
         )
           continue;
@@ -160,15 +174,41 @@ export function acharPedidos(vaga: string): Pedido[] {
     .map(({ onde: _, ...pedido }) => pedido);
 }
 
+const NIVEL = 'b[aá]sic|intermedi[aá]ri|avan[cç]ad|fluen|nativ';
+const ORDEM_DOS_NIVEIS = ['basic', 'intermediari', 'avancad', 'fluen', 'nativ'];
+
+/** O nível escrito colado no nome: "Inglês intermediário", "Excel (avançado)", "básico em inglês". */
+function nivelDe(termo: Termo, texto: string) {
+  const nomes = termo.formas.map((f) => f.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|');
+  const depois = new RegExp(`(?<!\\p{L})(?:${nomes})(?:\\s*[-–:(|]\\s*|\\s+)(?:n[ií]vel\\s+)?((?:${NIVEL})\\p{L}*)`, 'iu');
+  const antes = new RegExp(`((?:${NIVEL})\\p{L}*)\\s+(?:em|de|no|do)\\s+(?:${nomes})(?!\\p{L})`, 'iu');
+  const limpo = semAcento(texto);
+  const nome = (depois.exec(limpo) ?? antes.exec(limpo))?.[1];
+  const altura = ORDEM_DOS_NIVEIS.findIndex((n) => nome?.startsWith(n));
+  return altura < 0 ? undefined : { altura, nome: NOMES_DOS_NIVEIS[altura]! };
+}
+const NOMES_DOS_NIVEIS = ['básico', 'intermediário', 'avançado', 'fluente', 'nativo'];
+
+/** As palavras do pedido lado a lado no currículo. Soltas, "sistema" e "clínica" não provam nada. */
+function dizJunto(nome: string, raizes: string[]) {
+  const pesam = quePesam(nome).map(raiz);
+  return raizes.some((_, i) => pesam.every((p) => raizes.slice(i, i + pesam.length).includes(p)));
+}
+
 export function comparar(vaga: string, curriculo: string): Comparacao {
   const texto = juntarLetras(curriculo);
   const limpo = semAcento(texto);
-  const raizes = new Set(palavras(texto).map(raiz));
-  const resultado: Comparacao = { tem: [], falta: [] };
+  const raizes = quePesam(texto).map(raiz);
+  const resultado: Comparacao = { tem: [], falta: [], abaixo: [] };
   for (const pedido of acharPedidos(vaga)) {
-    const achou =
-      (pedido.termo && aparece(pedido.termo, texto, limpo)) || quePesam(pedido.nome).every((p) => raizes.has(raiz(p)));
-    resultado[achou ? 'tem' : 'falta'].push(pedido);
+    const { termo, nome, linha } = pedido;
+    if (!(termo && aparece(termo, texto, limpo)) && !dizJunto(nome, raizes)) {
+      resultado.falta.push(pedido);
+      continue;
+    }
+    const [pede, diz] = termo ? [nivelDe(termo, linha), nivelDe(termo, texto)] : [];
+    if (pede && diz && diz.altura < pede.altura) resultado.abaixo.push({ nome, pede: pede.nome, diz: diz.nome });
+    else resultado.tem.push(pedido);
   }
   return resultado;
 }
