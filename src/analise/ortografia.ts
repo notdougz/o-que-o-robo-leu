@@ -1,8 +1,8 @@
-/** Palavras de currículo que só existem com acento. Quem fica de fora é porque sem acento também é palavra ("pratica", "analise"). */
+/** Palavras de currículo que só existem com acento. Quem fica de fora é porque sem acento também é palavra ("pratica", "secretaria", "auxilio"). */
 const CERTAS = `experiência experiências formação informações informação gestão técnico técnica técnicos técnicas básico intermediário avançado inglês
 português francês logística estágio estagiário estagiária período liderança comunicação negociação organização produção administração
 informática responsável relatório relatórios serviço serviços área áreas graduação pós-graduação educação competências conclusão instituição
-universitário auxílio usuários usuário funcionários funcionário horário comércio escritório secretário secretária acadêmico acadêmica
+universitário usuários usuário funcionários funcionário horário comércio escritório secretário acadêmico acadêmica
 manutenção instalação criação elaboração coordenação supervisão operação seleção integração implantação implementação execução avaliação
 programação automação comunicações reuniões atenção função funções atribuições qualificação qualificações certificação certificações
 mecânico mecânica elétrica elétrico eletrônica eletrônico farmácia estatística matemática pedagógico pedagógica jurídico jurídica

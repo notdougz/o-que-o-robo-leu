@@ -45,7 +45,7 @@ function restoDaFrase(texto: string, tempo: Tempo) {
   return texto
     .replace(/(?<!compras?)(, | e )(\p{L}+) (\p{L}+)/gu, (tudo, liga: string, nome: string, depois: string) => {
       const verbo = verboDoNome(nome);
-      if (!verbo) return tudo;
+      if (!verbo) return pedeFiz(nome) ? `${liga}${tempo('fazer')} ${nome} ${depois}` : tudo;
       if (/^(de|do|da|dos|das|ao|aos|à|às)$/.test(depois)) return `${liga}${tempo(verbo)} ${ARTIGO[depois]}\u0000`;
       return /^(com|em|no|na|nos|nas|para)$/.test(depois)
         ? `${liga}${tempo(verbo)} ${depois}`
@@ -98,7 +98,7 @@ const quantos = (antes: string, depois: string, falta = 'quantos'): Parte[] => [
 const PELO_VERBO: Pergunta[] = [
   [/^vend/i, quantos('com média de R$ ', 'por mês', 'quanto')],
   [/^(reduzi|aumentei|diminu)/i, [', de ', { falta: 'quanto era' }, ' para ', { falta: 'quanto ficou' }]],
-  [/^(melhorei|otimizei|padronizei|automatizei|garanti|zelei)/i, []],
+  [/^(melhorei|otimizei|padronizei|automatizei|integrei|garanti|zelei)/i, []],
   [/^(prospectei|captei|visitei|contratei|recrutei|selecionei)/i, quantos('cerca de ', 'por mês')],
   [/^(carreguei|descarreguei)/i, quantos('cerca de ', 'por dia')],
 ];
@@ -129,7 +129,8 @@ function perguntarDaTarefa(tarefa: string): Parte[] | undefined {
   const limpas = resto.slice(0, 3).map((palavra) => palavra.replace(/[,.;]$/, ''));
 
   const gente = limpas.findIndex((p) => GENTE.test(p));
-  if (gente >= 0) {
+  // Só quando a pessoa é o assunto: em "dei suporte aos vendedores", o que se conta não é ela.
+  if (gente >= 0 && limpas.slice(0, gente).every((p) => /^(os|as|nov[oa]s)$/i.test(p))) {
     const depois = resto.join(' ').replace(/^(os|as) /, '');
     return [`${verbo} `, { falta: /as$/.test(limpas[gente]!) ? 'quantas' : 'quantos' }, ` ${depois}`];
   }
@@ -174,15 +175,17 @@ export function completar(texto: string): Parte[] {
     const [comeco, ...resto] = partes as [string, ...Parte[]];
     const depois = tarefas.slice(i + 1).join('');
     // Com a pergunta no meio, "e" pede vírgula para as tarefas não se misturarem.
-    const emenda =
-      resto.length > 1 && typeof resto.at(-1) === 'string' && /por (dia|mês|semana)$|pessoas$/.test(String(resto.at(-1)));
+    const emenda = typeof partes[1] === 'string' && partes[1].startsWith(',');
     return [tarefas.slice(0, i).join('') + liga + comeco, ...resto, emenda ? depois.replace(/^ e /, ', e ') : depois, '.'].filter(
       (p) => p !== '',
     );
   }
   // O que se faz uma vez e fica pronto mostra valor pelo que mudou depois.
   const ultimo = /^(?:, | e )?(\p{L}+)/u.exec(tarefas.at(-1)!)?.[1] ?? '';
-  return ficaPronto(ultimo) ? [texto, '. Com isso, ', { falta: 'o que mudou, com número' }, '.'] : [texto, '.'];
+  // Parede e muro ficam prontos também, mas ninguém mede o que mudou com eles.
+  return ficaPronto(ultimo) && !/^constru/i.test(ultimo)
+    ? [texto, '. Com isso, ', { falta: 'o que mudou, com número' }, '.']
+    : [texto, '.'];
 }
 
 const LIMITE = 120;
@@ -200,7 +203,7 @@ const PELA_TAREFA = [
   'O nome da tarefa cabe em qualquer pessoa. O verbo mostra que é você quem faz.',
 ] as const;
 const FAZENDO: Parte[] = [', ', { falta: 'fazendo o quê' }];
-const COM_QUE_FREQUENCIA: Parte[] = [', ', { falta: 'quantas vezes por dia ou por semana' }];
+const COM_QUE_FREQUENCIA: Parte[] = [', ', { falta: 'com que frequência' }];
 
 /** "Controlei estoque" pede artigo, e "atendi o cliente" foi mais de um. */
 const arredondar = (texto: string) =>
@@ -209,11 +212,19 @@ const arredondar = (texto: string) =>
       ehPassado(verbo) ? `${verbo} o ${coisa}` : tudo,
     )
     .replace(/^(\p{L}+) equipe(?!\p{L})/iu, '$1 uma equipe')
+    .replace(/^(\p{L}+) (qualidade|produção)(?!\p{L})/iu, '$1 a $2')
     .replace(/(atendi) (?:o|a) (cliente|paciente|aluno)(?!\p{L})/iu, '$1 $2s');
 
 function montar(texto: string, titulo: string, porque: string, fim?: Parte[]): Troca {
   const pronta = maiuscula(arredondar(texto.trim()));
   return { partes: fim && !temNumero(pronta) ? [pronta, ...fim, '.'] : completar(pronta), titulo, porque };
+}
+
+/** "Treino de quem entra" e "Treino quem entra" são a mesma frase. Conselho assim só cansa. */
+function mudouPouco(antes: string, partes: Parte[]) {
+  const palavras = (texto: string) => texto.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const velhas = new Set(palavras(antes));
+  return partes.every((p) => typeof p === 'string' && palavras(p).every((palavra) => velhas.has(palavra)));
 }
 
 /** Reescreve a frase fraca com um verbo na frente. Frase que já começa bem não volta. */
@@ -222,13 +233,14 @@ export function reescrever(original: string, trabalhoAtual = false): Troca | und
   const texto = primeiraIdeia(inteira);
   const troca = trocar(texto);
   // Quem já escreveu do jeito certo não precisa de conselho.
-  if (!troca || emTexto(troca.partes).replace(/\.$/, '') === inteira) return undefined;
+  if (!troca) return undefined;
   if (trabalhoAtual) {
     const comeco = troca.partes[0];
     // Só o primeiro verbo decide o tempo, e a frase inteira acompanha.
     const hoje = typeof comeco === 'string' && trazerParaHoje(comeco) !== comeco;
     if (hoje) troca.partes = troca.partes.map((p, i) => (typeof p === 'string' ? trazerParaHoje(p, i > 0) : p));
   }
+  if (mudouPouco(inteira, troca.partes)) return undefined;
   const sobra = inteira
     .slice(texto.length)
     .replace(/^[\s,;.(]+|^\s*e /, '')
