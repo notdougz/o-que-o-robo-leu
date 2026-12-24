@@ -4,6 +4,9 @@ test('o exemplo mostra o que o robô leu', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.balao')).toContainText('I D I O M A S');
   await expect(page.locator('#problemas-exemplo li')).toHaveCount(5);
+  await expect(page.locator('.sumiu')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Seu e-mail sumiu' }).click();
+  await expect(page.locator('.marca-texto')).toHaveCount(1);
 });
 
 test('o currículo não sai do aparelho, nem com a internet desligada', async ({ page, context }) => {

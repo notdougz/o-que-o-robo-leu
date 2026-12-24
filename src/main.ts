@@ -53,6 +53,7 @@ async function ler(animar: boolean) {
   itemPorTrecho = itemDo;
 
   caminho.tracar(trechos);
+  if (cena.dataset.estado === 'exemplo') caminho.apontarSumidos(Object.values(SUMIDOS_DO_EXEMPLO).flat());
   caminho.marcar([]);
   cumprimentar(trechos[0]);
   lido.replaceChildren(...itens);
@@ -62,7 +63,7 @@ async function ler(animar: boolean) {
   cena.classList.toggle('lendo', anda);
   if (anda) for (const item of itens) item.classList.add('por-ler');
   const minhaRodada = rodada;
-  await caminho.andar(anda ? Math.min(9000, 1500 + trechos.length * 130) : 0, (trecho) => {
+  await caminho.andar(anda ? Math.min(5000, 900 + trechos.length * 70) : 0, (trecho) => {
     const item = itemDo.get(trecho);
     item?.classList.remove('por-ler');
     if (anda && item) {
@@ -70,7 +71,10 @@ async function ler(animar: boolean) {
       if (sobra > lido.scrollTop) lido.scrollTop = sobra;
     }
   });
-  if (minhaRodada === rodada) cena.classList.remove('lendo');
+  if (minhaRodada !== rodada) return;
+  cena.classList.remove('lendo');
+  // Volta ao começo: é nas primeiras linhas que se vê o estrago.
+  if (anda) lido.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 let itemPorTrecho = new Map<Trecho, HTMLLIElement>();
@@ -144,6 +148,7 @@ async function abrir(dados: ArrayBuffer, deExemplo: boolean) {
   paginas.replaceChildren(...folhas);
 
   const problemas = acharProblemas(leitura, invisiveis);
+  if (deExemplo) for (const p of problemas) p.trechos = SUMIDOS_DO_EXEMPLO[p.id] ?? p.trechos;
   cena.dataset.estado = deExemplo ? 'exemplo' : 'resultado';
   cena.classList.toggle('limpo', problemas.length === 0);
   achar('explica-exemplo').hidden = !deExemplo;
@@ -159,7 +164,11 @@ async function abrir(dados: ArrayBuffer, deExemplo: boolean) {
   } else {
     titulo.textContent = frase(problemas);
     resumo.textContent = problemas.length
-      ? 'Toque em um item para ver onde ele está no currículo.'
+      ? naoEhCurriculo(problemas)
+        ? 'O robô não achou e-mail, telefone, experiência nem formação. Se for mesmo o seu currículo, veja abaixo como arrumar.'
+        : problemas.some((p) => p.trechos.length > 0)
+          ? 'Toque nos itens sublinhados para ver onde estão no currículo.'
+          : 'Veja abaixo o que aconteceu e como arrumar.'
       : 'Nome, e-mail, telefone e seções chegaram inteiros e na ordem. Agora é com o que está escrito.';
     legenda.textContent =
       novo.totalDePaginas > leitura.paginas.length
@@ -173,7 +182,18 @@ async function abrir(dados: ArrayBuffer, deExemplo: boolean) {
   void ler(true);
 }
 
+/** No exemplo, o telefone e o e-mail são desenhos. Está aqui onde eles ficam, para a página poder apontar. */
+const SUMIDOS_DO_EXEMPLO: Record<string, Trecho[]> = {
+  telefone: [{ texto: '(11) 90000-1234', pagina: 0, x: 28, y: 268, largura: 70, altura: 9 }],
+  email: [{ texto: 'marina@exemplo.com.br', pagina: 0, x: 28, y: 288, largura: 109, altura: 9 }],
+};
+
+const naoEhCurriculo = (problemas: Problema[]) =>
+  ['email', 'telefone'].every((id) => problemas.some((p) => p.id === id)) &&
+  problemas.some((p) => p.id === 'secoes' && p.titulo.includes(' nem '));
+
 function frase(problemas: Problema[]) {
+  if (naoEhCurriculo(problemas)) return 'Isto é mesmo um currículo?';
   if (problemas[0]?.id === 'foto' || problemas[0]?.id === 'fonte') return 'O robô não leu quase nada';
   if (problemas.length === 0) return 'O robô leu tudo certo';
   if (problemas.every((p) => !p.grave))
