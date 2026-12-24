@@ -1,0 +1,548 @@
+:root {
+  --amarelo: #ffc629;
+  --tinta: #1a1408;
+  --papel: #fff;
+  --robo: #1d3bff;
+  --alerta: #c9210f;
+  --marca: #ffe27a;
+  --fio: rgb(26 20 8 / 0.18);
+  --texto: 'Gabarito Variable', 'Gabarito', system-ui, sans-serif;
+  --maquina: 'DM Mono', ui-monospace, monospace;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--amarelo);
+  color: var(--tinta);
+  font: 450 1.0625rem/1.5 var(--texto);
+}
+
+h1,
+h2,
+p,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ol {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+button,
+label.botao {
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--robo);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+h1:focus-visible {
+  outline: none;
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.so-leitor:focus-visible + .botao {
+  outline: 3px solid var(--robo);
+  outline-offset: 3px;
+}
+
+.topo,
+main,
+.rodape {
+  width: min(100% - 2.5rem, 80rem);
+  margin-inline: auto;
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block: 1.25rem;
+}
+
+.marca {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* A cena: o que fazer, o currículo, e o que o robô entendeu. */
+.cena {
+  display: grid;
+  grid-template-columns: minmax(17rem, 1fr) minmax(0, 24.5rem) minmax(0, 23rem);
+  gap: clamp(1.5rem, 3vw, 3.25rem);
+  align-items: start;
+  padding-block: 1.25rem 3.5rem;
+}
+
+.fala {
+  padding-top: clamp(0rem, 5vh, 3.5rem);
+}
+
+h1 {
+  font-size: clamp(2.5rem, 4.1vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.cena[data-estado='resultado'] .fala {
+  padding-top: 0;
+}
+
+.cena[data-estado='resultado'] h1 {
+  font-size: clamp(2.1rem, 3vw, 2.75rem);
+}
+
+#resumo {
+  margin-top: 1rem;
+  max-width: 34ch;
+}
+
+.botao {
+  display: inline-block;
+  margin-top: 1.6rem;
+  padding: 0.85rem 1.5rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: 1.15rem;
+  font-weight: 650;
+  transition: background 0.15s;
+}
+
+.botao:hover {
+  background: var(--robo);
+}
+
+.abrindo .botao {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.garantia {
+  margin-top: 0.8rem;
+  font-size: 0.95rem;
+  max-width: 32ch;
+}
+
+.erro {
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  background: var(--papel);
+  border-left: 0.4rem solid var(--alerta);
+  max-width: 38ch;
+}
+
+.ligacao {
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* O currículo e o rastro da leitura. */
+.folha figcaption {
+  margin-top: 0.7rem;
+  font-size: 0.92rem;
+}
+
+.paginas {
+  display: grid;
+  gap: 1rem;
+  min-height: 20rem;
+}
+
+.pagina {
+  position: relative;
+  background: var(--papel);
+  box-shadow: 0.5rem 0.5rem 0 var(--tinta);
+}
+
+.pagina canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.caminho {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.rastro {
+  fill: none;
+  stroke: var(--robo);
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  transition: opacity 0.2s;
+}
+
+.olho {
+  fill: var(--robo);
+  stroke: var(--papel);
+  stroke-width: 2;
+}
+
+.marca-texto {
+  fill: var(--amarelo);
+  fill-opacity: 0.45;
+  stroke: var(--alerta);
+  stroke-width: 1.6;
+}
+
+.com-marca .rastro {
+  opacity: 0.22;
+}
+
+/* O robô e o papel dele. */
+.saudacao {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.9rem;
+  padding-left: 0.9rem;
+}
+
+.cara {
+  flex: none;
+  width: 5.6rem;
+  margin-bottom: -0.55rem;
+}
+
+.cabeca,
+.ponta {
+  fill: var(--tinta);
+}
+
+.antena {
+  stroke: var(--tinta);
+  stroke-width: 4;
+}
+
+.visor {
+  fill: var(--papel);
+}
+
+.olhos {
+  fill: var(--robo);
+  transform: translateX(-5px);
+  transition: transform 0.3s;
+}
+
+.boca {
+  stroke: var(--papel);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.limpo .olhos {
+  transform: none;
+}
+
+.limpo .boca {
+  d: path('M37 59q11 8 22 0');
+  fill: none;
+}
+
+.lendo .olhos {
+  animation: ler-linha 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes ler-linha {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(7px);
+  }
+}
+
+.balao {
+  position: relative;
+  margin-bottom: 1.5rem;
+  padding: 0.55rem 0.9rem 0.6rem;
+  border-radius: 0.9rem 0.9rem 0.9rem 0.15rem;
+  background: var(--papel);
+  font-size: 1.12rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.balao strong {
+  font-weight: 750;
+  color: var(--robo);
+}
+
+.papel {
+  padding: 0.9rem 1.25rem 0.7rem;
+  background: var(--papel);
+}
+
+.modos {
+  display: flex;
+  gap: 1.1rem;
+  font-size: 0.95rem;
+}
+
+.modos label {
+  cursor: pointer;
+}
+
+.modos input {
+  position: absolute;
+  opacity: 0;
+}
+
+.modos span {
+  display: block;
+  padding-block: 0.3rem;
+  border-bottom: 3px solid transparent;
+  opacity: 0.72;
+}
+
+.modos input:checked + span {
+  border-color: var(--robo);
+  font-weight: 650;
+  opacity: 1;
+}
+
+.modos input:focus-visible + span {
+  outline: 3px solid var(--robo);
+  outline-offset: 2px;
+}
+
+.lido {
+  position: relative;
+  height: 25.5rem;
+  margin-top: 0.8rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font: 400 0.875rem/1.65 var(--maquina);
+  overflow-wrap: anywhere;
+}
+
+.lido li {
+  padding: 0.05rem 0.3rem;
+}
+
+.lido li.por-ler {
+  visibility: hidden;
+}
+
+.lido li:hover {
+  background: var(--marca);
+}
+
+.lido li.marcado {
+  background: var(--marca);
+  box-shadow: inset 0.25rem 0 0 var(--alerta);
+}
+
+/* O que deu errado, sempre com o conserto junto. */
+.problemas li {
+  padding-block: 0.95rem;
+  border-top: 2px solid var(--tinta);
+}
+
+.cena .problemas {
+  margin-top: 1.4rem;
+}
+
+.nome-do-problema {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.22rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+}
+
+button.nome-do-problema {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+button.nome-do-problema:hover {
+  color: var(--robo);
+}
+
+.problemas p + p,
+.problemas button + p {
+  margin-top: 0.35rem;
+}
+
+.conserto {
+  padding-left: 0.8rem;
+  border-left: 0.25rem solid var(--robo);
+}
+
+.explica {
+  padding-block: 3rem;
+  border-top: 2px solid var(--tinta);
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.explica > h2 {
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  margin-bottom: 1.6rem;
+}
+
+.em-colunas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  column-gap: 2.5rem;
+}
+
+.duvidas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 2rem 2.5rem;
+  padding-block: 3rem;
+  border-top: 2px solid var(--tinta);
+}
+
+.duvidas p {
+  margin-top: 0.6rem;
+}
+
+.rodape {
+  padding-block: 1.5rem 2.5rem;
+  border-top: 2px solid var(--tinta);
+}
+
+.soltar {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(29 59 255 / 0.9);
+  color: var(--papel);
+  font-size: clamp(2rem, 6vw, 4rem);
+  font-weight: 800;
+  pointer-events: none;
+}
+
+@media (max-width: 68rem) {
+  .cena {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .fala {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+
+  h1 {
+    max-width: 16ch;
+  }
+
+  #resumo {
+    max-width: 46ch;
+  }
+}
+
+@media (max-width: 44rem) {
+  .topo,
+  main,
+  .rodape {
+    width: calc(100% - 2rem);
+  }
+
+  .topo {
+    padding-block: 0.9rem;
+  }
+
+  .cena {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.6rem;
+    padding-block: 0.4rem 2.5rem;
+  }
+
+  h1 {
+    font-size: 2.4rem;
+  }
+
+  .botao {
+    display: block;
+    text-align: center;
+    margin-top: 1.2rem;
+  }
+
+  .garantia {
+    max-width: none;
+  }
+
+  /* No exemplo, o robô lendo aparece antes do currículo inteiro. */
+  .paginas {
+    min-height: 0;
+  }
+
+  .lido {
+    height: 17rem;
+  }
+
+  .explica,
+  .duvidas {
+    padding-block: 2.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

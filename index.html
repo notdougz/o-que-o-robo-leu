@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>O que o robô leu do seu currículo</title>
+    <meta
+      name="description"
+      content="Solte o PDF do seu currículo e veja o texto que sobra quando o sistema da vaga abre o arquivo. Grátis, sem cadastro, e o arquivo não sai do seu aparelho."
+    />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffc629" />
+    <meta property="og:title" content="O que o robô leu do seu currículo" />
+    <meta property="og:description" content="Solte o PDF e veja o texto que sobra quando o sistema da vaga abre o arquivo." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:image" content="https://curriculo.techdoug.com/cartao.png" />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/ui/estilo.css" />
+  </head>
+  <body>
+    <header class="topo">
+      <a class="marca" href="./">O que o robô leu</a>
+      <a href="https://github.com/notdougz/o-que-o-robo-leu">Código aberto</a>
+    </header>
+
+    <main>
+      <section class="cena" id="cena" data-estado="exemplo">
+        <div class="fala">
+          <h1 id="titulo" tabindex="-1">Veja seu currículo com os olhos do robô</h1>
+          <p id="resumo">
+            Muita empresa usa um sistema que tira o texto do PDF antes de uma pessoa abrir. Às vezes sobra isto aqui.
+          </p>
+
+          <input class="so-leitor" type="file" id="arquivo" accept="application/pdf,.pdf" />
+          <label class="botao" for="arquivo">Testar meu currículo</label>
+          <p class="garantia" id="garantia">PDF, sem cadastro. O arquivo não sai do seu aparelho.</p>
+          <p class="erro" id="erro" role="alert" hidden></p>
+
+          <ol class="problemas" id="problemas" hidden></ol>
+          <button class="ligacao" type="button" id="voltar" hidden>Voltar para o exemplo</button>
+        </div>
+
+        <figure class="folha" id="folha" aria-label="Currículo com o caminho da leitura">
+          <div class="paginas" id="paginas"></div>
+          <figcaption id="legenda">Currículo inventado. A leitura é de verdade.</figcaption>
+        </figure>
+
+        <div class="robo">
+          <div class="saudacao">
+            <svg class="cara" viewBox="0 0 96 76" aria-hidden="true">
+              <path class="antena" d="M48 16V6" />
+              <circle class="ponta" cx="48" cy="5" r="4" />
+              <rect class="cabeca" x="8" y="15" width="80" height="56" rx="15" />
+              <rect class="visor" x="18" y="26" width="60" height="26" rx="13" />
+              <g class="olhos">
+                <circle cx="36" cy="39" r="6" />
+                <circle cx="60" cy="39" r="6" />
+              </g>
+              <path class="boca" d="M39 61h18" />
+            </svg>
+            <p class="balao" aria-live="polite">Prazer, <strong id="nome-lido">…</strong></p>
+          </div>
+
+          <div class="papel">
+            <div class="modos" role="radiogroup" aria-label="Jeito de ler">
+              <label><input type="radio" name="modo" value="arquivo" checked /><span>Ordem do arquivo</span></label>
+              <label><input type="radio" name="modo" value="linha" /><span>Linha por linha</span></label>
+            </div>
+            <ol class="lido" id="lido" tabindex="0" aria-label="Texto que o robô leu"></ol>
+            <button class="ligacao" type="button" id="copiar">Copiar este texto</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="explica" id="explica-exemplo">
+        <h2>O que deu errado neste exemplo</h2>
+        <ol class="problemas em-colunas" id="problemas-exemplo"></ol>
+      </section>
+
+      <section class="duvidas">
+        <div>
+          <h2>Meu currículo vai para onde?</h2>
+          <p>
+            Para lugar nenhum. Quem lê é o seu próprio navegador. Se quiser conferir, desligue a internet agora e teste: continua
+            funcionando.
+          </p>
+        </div>
+        <div>
+          <h2>É isso que a empresa vê?</h2>
+          <p>
+            É parecido, não igual. Cada sistema tem o seu leitor, e alguns são melhores do que outros. Aqui estão as duas formas
+            mais simples de tirar texto de um PDF. Se passar limpo nelas, seu currículo não depende da sorte.
+          </p>
+        </div>
+        <div>
+          <h2>Por que não tem nota?</h2>
+          <p>
+            Porque seria inventada. Nenhum site sabe a nota que a empresa dá. O que dá para saber é se o texto chegou inteiro.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <p>
+        Feito por <a href="https://techdoug.com">Douglas Oliveira</a>. Licença MIT,
+        <a href="https://github.com/notdougz/o-que-o-robo-leu">veja o código</a>.
+      </p>
+    </footer>
+
+    <div class="soltar" id="soltar" hidden><p>Solte o PDF aqui</p></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
