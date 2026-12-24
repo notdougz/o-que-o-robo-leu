@@ -6,7 +6,7 @@ import { textoCorrido } from './leitura/problemas';
 import type { Leitura, Problema, Trecho } from './leitura/tipos';
 import { analisar, emPortugues } from './analise';
 import { Caminho } from './ui/caminho';
-import { achar, botao as botaoDe, copiar, criar } from './ui/dom';
+import { achar, botao as botaoDe, copiar, criar, irParaRobo } from './ui/dom';
 import { mostrarTroca, Mudancas } from './ui/mudancas';
 import { Vaga } from './ui/vaga';
 
@@ -91,6 +91,7 @@ const mudancas = new Mudancas({
   irParaVaga() {
     abrirAba('vaga');
     achar('aba-vaga').focus({ preventScroll: true });
+    irParaRobo();
   },
 });
 const vaga = new Vaga(falar);

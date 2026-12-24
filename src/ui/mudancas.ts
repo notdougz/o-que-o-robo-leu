@@ -1,25 +1,46 @@
 import type { Analise } from '../analise';
 import type { Parte, Problema } from '../leitura/tipos';
-import { achar, botao, copiar, criar } from './dom';
+import { achar, botao, continuarDe, copiar, criar, irParaRobo } from './dom';
 import { fraseEmTexto, fraseNova, vazias } from './lacunas';
-
-const OUTRAS_NA_TELA = 5;
 
 const irParaMarca = () => document.querySelector('.marca-texto')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 
-/** O que sai aparece riscado: a frase toda, ou só a palavra que não diz nada. */
+/** O que sai aparece riscado: a frase toda, ou só as palavras que não dizem nada. */
 function riscar(texto: string, risca?: string[]) {
   if (!risca) return [criar('del', '', texto)];
-  const partes = texto.split(new RegExp(`(${risca.join('|')})`, 'iu'));
+  const partes = texto.split(new RegExp(`(${risca.join('|')})`, 'giu'));
   return partes.map((p) => (risca.includes(p.toLowerCase()) ? criar('del', '', p) : p));
 }
 
-export function mostrarTroca({ antes, risca, depois }: NonNullable<Problema['troca']>, paraPreencher = true) {
+type Troca = NonNullable<Problema['troca']>;
+
+/** O nome de cada parte da troca, igual na tela e no texto copiado. */
+function rotulos({ antes, risca, fica }: Troca) {
+  if (!antes) return { antes: '', depois: 'Acrescente' };
+  if (!risca) return { antes: 'Está assim', depois: 'Escreva assim' };
+  if (risca.includes(antes)) return { antes: 'Tire', depois: 'Acrescente' };
+  return { antes: fica ? 'Está assim' : 'Tire o que está riscado e ajuste a frase', depois: 'E acrescente' };
+}
+
+export function mostrarTroca(troca: Troca, paraPreencher = true) {
+  const { antes, risca, fica, depois } = troca;
+  const nomes = rotulos(troca);
   const caixa = criar('div', 'troca');
-  if (antes)
-    caixa.append(criar('p', 'rotulo', risca ? 'Tire só isto' : 'Está assim'), criar('p', 'antes', ...riscar(antes, risca)));
-  caixa.append(criar('p', 'rotulo', antes && !risca ? 'Escreva assim' : 'Acrescente'), fraseNova(depois, paraPreencher));
+  if (antes) caixa.append(criar('p', 'rotulo', nomes.antes), criar('p', 'antes', ...riscar(antes, risca)));
+  if (fica) caixa.append(criar('p', 'rotulo', 'Fica assim'), criar('p', 'nova', fica));
+  caixa.append(criar('p', 'rotulo', nomes.depois), fraseNova(depois, paraPreencher));
   return caixa;
+}
+
+function trocaEmTexto(troca: Troca) {
+  const { antes, risca, fica, depois } = troca;
+  const nomes = rotulos(troca);
+  const tirar = risca && !fica ? `Tire: ${risca.join(', ')}` : '';
+  return [
+    tirar || (antes && `${nomes.antes}: ${antes}`),
+    fica && `Fica assim: ${fica}`,
+    `${nomes.depois}: ${fraseEmTexto(depois)}`,
+  ];
 }
 
 function botaoDeCopiar(depois: Parte[]) {
@@ -32,7 +53,7 @@ function botaoDeCopiar(depois: Parte[]) {
 }
 
 /** Uma mudança: por que, como arrumar e, quando dá, a frase pronta. */
-function corpoDaMudanca({ detalhe, conserto, troca, outras = [], trechos }: Problema) {
+function corpoDaMudanca({ detalhe, conserto, troca, outras = [], fecho, trechos }: Problema) {
   const corpo: Node[] = [criar('p', '', detalhe)];
   if (conserto) corpo.push(criar('p', 'conserto', conserto));
   if (troca) corpo.push(mostrarTroca(troca));
@@ -42,10 +63,9 @@ function corpoDaMudanca({ detalhe, conserto, troca, outras = [], trechos }: Prob
   if (trechos.length > 0) ligacoes.append(botao('ligacao ver-na-folha', 'Ver no currículo', irParaMarca));
   if (ligacoes.childElementCount > 0) corpo.push(ligacoes);
   if (outras.length > 0) {
-    const naTela = outras.slice(0, OUTRAS_NA_TELA);
-    const titulo = naTela.length === 1 ? 'Ver mais uma como esta' : `Ver mais ${naTela.length} como esta`;
-    const trocas = naTela.flatMap((outra) => [mostrarTroca(outra), botaoDeCopiar(outra.depois)]);
-    corpo.push(criar('details', 'outras', criar('summary', '', titulo), ...trocas));
+    const titulo = outras.length === 1 ? 'Ver mais uma como esta' : `Ver mais ${outras.length} como esta`;
+    const trocas = outras.flatMap((outra) => [mostrarTroca(outra), botaoDeCopiar(outra.depois)]);
+    corpo.push(criar('details', 'outras', criar('summary', '', titulo), ...trocas, ...(fecho ? [criar('p', '', fecho)] : [])));
   }
   return corpo;
 }
@@ -53,13 +73,7 @@ function corpoDaMudanca({ detalhe, conserto, troca, outras = [], trechos }: Prob
 function emTexto({ mudancas }: Analise) {
   const linhas = mudancas.flatMap((m, i) => {
     const trocas = [m.troca, ...(m.outras ?? [])].filter((t) => t !== undefined);
-    return [
-      `${i + 1}. ${m.titulo}`,
-      m.detalhe,
-      m.conserto,
-      ...trocas.flatMap((t) => [t.antes ? `Está assim: ${t.antes}` : '', `Escreva assim: ${fraseEmTexto(t.depois)}`]),
-      '\n',
-    ].filter(Boolean);
+    return [`${i + 1}. ${m.titulo}`, m.detalhe, m.conserto, ...trocas.flatMap(trocaEmTexto), '\n'].filter(Boolean);
   });
   return ['O que mudar no currículo\n', ...linhas].join('\n').replace(/\n{3,}/g, '\n\n').trim(); // prettier-ignore
 }
@@ -114,8 +128,10 @@ export class Mudancas {
     this.proxima.hidden = !mudanca;
     this.proxima.textContent = this.passo + 1 < mudancas.length ? 'Próxima mudança' : 'Ver o que já está bom';
     this.retomar();
-    // No celular, do segundo passo em diante a mudança fica com a tela inteira.
-    if (porClique) achar('robo').scrollIntoView({ block: matchMedia('(max-width: 44rem)').matches ? 'start' : 'nearest' });
+    if (!porClique) return;
+    if (!mudanca) continuarDe(this.corpo);
+    else if (this.passo === 0) this.proxima.focus({ preventScroll: true });
+    irParaRobo();
   }
 
   private fim() {

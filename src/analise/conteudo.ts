@@ -1,5 +1,6 @@
 import { acharNome, contatosLidos, EH_TITULO, textoCorrido } from '../leitura/problemas';
 import type { Leitura, Parte, Problema, Trecho } from '../leitura/tipos';
+import { aoRedor, CLICHES, palavraInteira, tirarCliches } from './cliches';
 import { acharPeriodos, type Periodo } from './datas';
 import { acharFrases, qualSecao, semAcento, separar, type Frase } from './frases';
 import { acharErros } from './ortografia';
@@ -98,6 +99,7 @@ function frasesFracas({ feitos }: Curriculo): Problema[] {
       trechos: primeira.trechos,
       troca: { antes: primeira.texto, depois: primeira.troca.partes },
       outras: outras.map((o) => ({ antes: o.texto, depois: o.troca.partes })),
+      fecho: 'Sobrou outra linha assim? Faça o mesmo nela.',
     };
   });
 }
@@ -130,30 +132,6 @@ function semNumeros({ feitos }: Curriculo): Problema | undefined {
   };
 }
 
-const CLICHES: [RegExp, Parte[]][] = [
-  [/pr[oó][- ]?ativ[oa]|proatividade/i, ['Percebi ', { falta: 'qual problema' }, ' e ', { falta: 'o que você fez' }, '.']],
-  [/din[aâ]mic[oa]/i, ['Cuidei de ', { falta: 'uma tarefa' }, ' e de ', { falta: 'outra' }, ' no mesmo turno.']],
-  [/comunicativ[oa]|boa comunica[cç][aã]o|facilidade (de|em|na|para) (se )?comunica/i, ['Expliquei ', { falta: 'o quê' }, ' para ', { falta: 'quem' }, '.']],
-  [/(trabalh[oa]r?|esp[ií]rito|bom relacionamento) (em|de) (equipe|grupo)/i, ['Trabalhei com ', { falta: 'quantas' }, ' pessoas para ', { falta: 'fazer o quê' }, '.']],
-  [/foco em resultados?|focad[oa] em resultados?|orientad[oa] a resultados?/i, ['Bati ', { falta: 'qual meta' }, ' em ', { falta: 'quando' }, '.']],
-  [/(f[aá]cil|facilidade|r[aá]pid[oa]|vontade) (de |em |para |no )?(aprend|adapta)/i, ['Aprendi ', { falta: 'o quê' }, ' em ', { falta: 'quanto tempo' }, ' e já usei em ', { falta: 'onde' }, '.']],
-  [/comprometid[oa]|comprometimento|dedicad[oa]|esfor[cç]ad[oa]|responsabilidade e /i, ['Fiquei ', { falta: 'quantos' }, ' anos em ', { falta: 'qual empresa' }, ' e assumi ', { falta: 'o quê' }, '.']],
-  [/organizad[oa](?! por)/i, ['Organizei ', { falta: 'o quê' }, ' e ', { falta: 'o que melhorou' }, '.']],
-  [/perfeccionista|detalhista/i, ['Revisei ', { falta: 'o quê' }, ' e reduzi os erros de ', { falta: 'quanto' }, ' para ', { falta: 'quanto' }, '.']],
-  [/motivad[oa]|apaixonad[oa] por/i, ['Estudei ', { falta: 'o quê' }, ' por conta própria, por ', { falta: 'quanto tempo' }, '.']],
-]; // prettier-ignore
-
-const palavraInteira = (busca: RegExp, texto: string) => new RegExp(`${busca.source}\\p{L}*`, 'iu').exec(texto)![0].toLowerCase();
-
-/** A frase em que a palavra está, sem trazer o parágrafo inteiro. */
-function aoRedor(texto: string, palavra: string) {
-  const frase = separar(texto).find((f) => f.toLowerCase().includes(palavra)) ?? texto;
-  if (frase.length <= 170) return frase;
-  const onde = frase.toLowerCase().indexOf(palavra);
-  const inicio = onde > 80 ? frase.indexOf(' ', onde - 60) + 1 : 0;
-  return `${inicio ? '…' : ''}${curto(frase.slice(inicio), 160)}`;
-}
-
 function cliches({ frases }: Curriculo): Problema | undefined {
   const achados = CLICHES.flatMap(([busca, prova]) => {
     const frase = frases.find((f) => f.secao !== 'experiencia' && f.secao !== 'formacao' && busca.test(f.texto));
@@ -162,15 +140,19 @@ function cliches({ frases }: Curriculo): Problema | undefined {
   const primeiro = achados[0];
   if (!primeiro) return undefined;
   const nomes = achados.map((a) => `"${a.palavra}"`);
+  const { frase: antes, inteira } = aoRedor(primeiro.frase.texto, primeiro.palavra);
+  const risca = achados.map((a) => a.palavra).filter((p) => antes.toLowerCase().includes(p));
+  const fica = inteira ? tirarCliches(antes, risca) : undefined;
   return {
     id: 'cliche',
     titulo: `Troque ${nomes.length > 2 ? `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}` : emLista(nomes)} por um exemplo`,
-    detalhe: 'Quase todo currículo diz isso. Tire a palavra, deixe o resto e conte uma situação.',
+    detalhe: 'Quase todo currículo diz isso, então não ajuda a escolher você. Uma situação que aconteceu ajuda.',
     conserto: '',
     grave: false,
     trechos: [...new Set(achados.flatMap((a) => a.frase.trechos))],
-    troca: { antes: aoRedor(primeiro.frase.texto, primeiro.palavra), risca: [primeiro.palavra], depois: primeiro.prova },
-    outras: achados.slice(1, 4).map((a) => ({ antes: a.palavra, depois: a.prova })),
+    // Quando a frase inteira é clichê, sai a frase inteira.
+    troca: { antes, depois: primeiro.prova, ...(fica !== '' && { risca }), ...(fica && { fica }) },
+    outras: achados.slice(1, 4).map((a) => ({ antes: a.palavra, risca: [a.palavra], depois: a.prova })),
   };
 }
 

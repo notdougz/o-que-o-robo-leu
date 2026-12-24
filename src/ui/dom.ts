@@ -15,6 +15,16 @@ export function botao(classe: string, texto: string, aoClicar: () => void) {
   return no;
 }
 
+/** Leva a tela até a fala do robô. No celular, o que vem depois dela fica com a tela inteira. */
+export const irParaRobo = () =>
+  achar('robo').scrollIntoView({ block: matchMedia('(max-width: 44rem)').matches ? 'start' : 'nearest' });
+
+/** O botão clicado saiu da tela: quem usa teclado ou leitor de tela continua daqui, e não do alto da página. */
+export function continuarDe(no: HTMLElement) {
+  no.tabIndex = -1;
+  no.focus({ preventScroll: true });
+}
+
 /** Copia e conta no próprio botão se deu certo e se sobrou espaço para preencher. */
 export async function copiar(quem: HTMLButtonElement, texto: string, vazios = 0) {
   const antes = quem.dataset.texto ?? quem.textContent ?? '';

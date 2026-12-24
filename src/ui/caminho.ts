@@ -118,7 +118,8 @@ export class Caminho {
   apontarSumidos(trechos: Trecho[]) {
     this.folhas.forEach((folha, pagina) => {
       folha.querySelector('.sumidos')?.replaceChildren(
-        ...trechos
+        // Uma linha pode ter dois motivos para sair. A marca é uma só, para não cobrir o texto.
+        ...[...new Set(trechos)]
           .filter((t) => t.pagina === pagina)
           .flatMap((t) => {
             const caixa = criar('rect', 'sumido');

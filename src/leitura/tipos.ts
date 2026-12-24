@@ -39,8 +39,12 @@ export interface Problema {
     antes?: string;
     /** Só estas palavras saem. Sem isto, a frase inteira é trocada. */
     risca?: string[];
+    /** A frase sem o que foi riscado, quando a emenda não fica torta. */
+    fica?: string;
     depois: Parte[];
   };
   /** Outras frases com a mesma troca, para não repetir a explicação. */
-  outras?: { antes: string; depois: Parte[] }[];
+  outras?: NonNullable<Problema['troca']>[];
+  /** O que dizer depois das outras frases. */
+  fecho?: string;
 }
