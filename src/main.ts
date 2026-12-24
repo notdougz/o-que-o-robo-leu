@@ -46,7 +46,7 @@ function emOrdem(): Trecho[] {
 
 function cumprimentar(trecho: Trecho | undefined) {
   const texto = trecho?.texto ?? '';
-  nomeLido.textContent = texto ? `${texto.length > 30 ? `${texto.slice(0, 30).trimEnd()}…` : texto}.` : 'folha em branco.';
+  nomeLido.textContent = texto ? `${texto.length > 30 ? `${texto.slice(0, 30).trimEnd()}…` : texto}?` : '… não achei nenhum.';
 }
 
 async function ler(animar: boolean) {
