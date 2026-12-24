@@ -7,10 +7,12 @@ const TELEFONE = /(\+?55[\s.-]?)?\(?\b[1-9]\d\)?[\s.-]?9?[\s.-]?\d{4}[\s.-]?\d{4
 /** Letras com espaço no meio: "E X P E R I Ê N C I A". */
 const SOLETRADO = /(?:^|\s)(?:\p{L}\s){3,}\p{L}(?=\s|$)/u;
 /** Área particular do Unicode (onde moram os ícones), caractere de troca e controles. */
+/** As bolinhas de lista do Word moram na mesma área, e nenhum leitor se atrapalha com elas. */
+const BOLINHAS = /[\uF0A7\uF0A8\uF0B7\uF0D8\uF0FC\uF076]/g;
 const SIMBOLO_PERDIDO = /[\uE000-\uF8FF\uFFFD\u0000-\u0008\u000E-\u001F]|[\u{F0000}-\u{10FFFD}]/u;
 
 const SECOES = [
-  { nome: 'Experiência', busca: /experi[eê]ncia|hist[oó]rico profissional|trajet[oó]ria|work experience/i },
+  { nome: 'Experiência', busca: /experi[eê]ncia|hist[oó]rico profissional|trajet[oó]ria|experience/i },
   { nome: 'Formação', busca: /forma[cç][aã]o|educa[cç][aã]o|escolaridade|gradua[cç][aã]o|education/i },
 ];
 
@@ -22,9 +24,12 @@ const juntarLetras = (texto: string) =>
 
 export const textoCorrido = (trechos: Trecho[]) => trechos.map((t) => t.texto).join('\n');
 
+/** "Curriculum vitae" em letra grande não é o nome de ninguém. */
+export const EH_TITULO = /^\s*curr[ií]cul(o|um)( vitae| profissional)?\s*$/i;
+
 /** O nome costuma ser a maior letra da primeira página. */
 export function acharNome(trechos: Trecho[]): Trecho | undefined {
-  const daPrimeira = trechos.filter((t) => t.pagina === 0 && /\p{L}{2,}/u.test(t.texto));
+  const daPrimeira = trechos.filter((t) => t.pagina === 0 && /\p{L}{2,}/u.test(t.texto) && !EH_TITULO.test(t.texto));
   if (daPrimeira.length < 4) return undefined;
   const maior = daPrimeira.reduce((a, b) => (b.altura > a.altura ? b : a));
   const alturas = daPrimeira.map((t) => t.altura).sort((a, b) => a - b);
@@ -65,7 +70,7 @@ function fonteQuebrada({ trechos }: Leitura): Problema | undefined {
 }
 
 function icones({ trechos }: Leitura): Problema | undefined {
-  const comIcone = trechos.filter((t) => SIMBOLO_PERDIDO.test(t.texto));
+  const comIcone = trechos.filter((t) => SIMBOLO_PERDIDO.test(t.texto.replace(BOLINHAS, '')));
   if (comIcone.length === 0) return undefined;
   return {
     id: 'icones',
@@ -85,10 +90,11 @@ function soletrados({ trechos }: Leitura): Problema | undefined {
     id: 'soletrado',
     titulo:
       separados.length === 1 ? 'Um título foi lido letra por letra' : `${separados.length} títulos foram lidos letra por letra`,
-    detalhe: `Para o robô, "${curto(juntarLetras(primeiro.texto))}" está escrito "${curto(primeiro.texto)}". Quem busca a palavra inteira não acha.`,
+    detalhe: 'O espaço entre as letras parou no texto. Quem busca a palavra inteira não acha.',
     conserto: 'Tire o espaçamento entre letras dos títulos. No Canva, zere o "Espaçamento entre letras".',
     grave: true,
     trechos: separados,
+    troca: { antes: curto(primeiro.texto), depois: [curto(juntarLetras(primeiro.texto))] },
   };
 }
 
@@ -203,7 +209,9 @@ function secoes({ trechos }: Leitura): Problema | undefined {
     id: 'secoes',
     titulo: `Ele não achou a seção ${faltando.join(' nem ')}`,
     detalhe: 'O sistema separa o currículo pelos títulos. Sem o título que ele espera, o conteúdo fica solto.',
-    conserto: `Use o nome mais comum como título: ${faltando.map((f) => `"${f}"`).join(' e ')}.`,
+    conserto: `Use o nome mais comum como título: ${faltando.map((f) => `"${f}"`).join(' e ')}.${
+      faltando.includes('Experiência') ? ' Primeiro emprego? Ponha ali curso, projeto ou trabalho voluntário.' : ''
+    }`,
     grave: false,
     trechos: [],
   };

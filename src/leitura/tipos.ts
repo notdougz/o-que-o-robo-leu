@@ -21,6 +21,9 @@ export interface Leitura {
   links: string[];
 }
 
+/** Texto pronto ou um espaço que só a pessoa sabe preencher. */
+export type Parte = string | { falta: string };
+
 export interface Problema {
   id: string;
   /** O que aconteceu, em uma frase curta. */
@@ -31,4 +34,8 @@ export interface Problema {
   /** Problema grave some com informação; o leve só atrapalha em alguns sistemas. */
   grave: boolean;
   trechos: Trecho[];
+  /** Quando dá para mostrar pronto: como está no currículo e como pode ficar. */
+  troca?: { antes?: string; depois: Parte[] };
+  /** Outras frases com a mesma troca, para não repetir a explicação. */
+  outras?: { antes: string; depois: Parte[] }[];
 }
