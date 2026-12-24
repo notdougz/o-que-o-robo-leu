@@ -1,5 +1,5 @@
 import { juntarLetras, semAcento } from './frases';
-import { aparece, TERMOS, type Lugar } from './termos';
+import { aparece, TERMOS, type Lugar, type Termo } from './termos';
 
 export interface Pedido {
   nome: string;
@@ -7,6 +7,8 @@ export interface Pedido {
   linha: string;
   /** Onde pôr no currículo. */
   lugar: Lugar;
+  /** O termo da lista, quando o pedido é um nome conhecido. */
+  termo?: Termo;
 }
 
 export interface Comparacao {
@@ -42,7 +44,7 @@ const BENEFICIO =
 
 /** "Experiência com roteirização de entregas": o que vem depois é o que a vaga quer. */
 const GATILHO =
-  /(?:experi[eê]ncia|viv[eê]ncia|conhecimentos?|dom[ií]nio|no[cç][oõ]es|pr[aá]tica|familiaridade|habilidade|curso|certifica[cç][aã]o)(?:\s+(?:pr[eé]via|comprovada|s[oó]lid[oa]s?|avan[cç]ad[oa]s?|b[aá]sic[oa]s?|intermedi[aá]ri[oa]s?|anterior|pr[aá]tica|t[eé]cnic[oa]s?))*\s+(?:com|em|no|na|nos|nas|de|do|da|dos|das|para)\s+(.+)/iu;
+  /(?:experi[eê]ncia|viv[eê]ncia|conhecimentos?|dom[ií]nio|no[cç][oõ]es|pr[aá]tica|familiaridade|habilidade|curso|certifica[cç][aã]o)(?:\s+(?:pr[eé]via|comprovada|s[oó]lid[oa]s?|avan[cç]ad[oa]s?|b[aá]sic[oa]s?|intermedi[aá]ri[oa]s?|anterior|pr[aá]tica|t[eé]cnic[oa]s?|m[ií]nima|de \d+ (?:meses|anos?)))*\s+(?:com|em|no|na|nos|nas|de|do|da|dos|das|para)\s+(.+)/iu;
 
 const VAZIAS = new Set(
   'a o e as os um uma de do da dos das em no na nos nas com para por ao aos que se ou como mais ser ter outros outras area areas funcao funcoes cargo mercado empresa similar similares afins semelhante semelhantes anos ano minimo menos desejavel diferencial obrigatorio obrigatoria necessario nivel rotina rotinas atividades geral gerais equipe segmento ramo setor uso ferramentas sistemas processos avancado avancada basico basica intermediario intermediaria completo completa vaga trabalho dia'.split(
@@ -62,16 +64,39 @@ export function raiz(palavra: string) {
 const palavras = (texto: string) => texto.split(/[^\p{L}\d+#.-]+/u).filter(Boolean);
 const quePesam = (texto: string) => palavras(texto).filter((p) => p.length > 1 && !VAZIAS.has(semAcento(p)));
 
+/** Título de parte da vaga, colado ou não no texto: "Requisitos: Excel" vira "Excel". */
+const ROTULO =
+  /^(?:(?:principais |pr[eé]-)?(?:requisitos|responsabilidades|atividades|atribui[cç][oõ]es|qualifica[cç][oõ]es|diferencia(?:l|is)|conhecimentos|compet[eê]ncias|habilidades|perfil|descri[cç][aã]o|benef[ií]cios)(?: (?:desej[aá]ve(?:l|is)|obrigat[oó]ri[oa]s?|t[eé]cnic[oa]s|da vaga|do cargo|e \p{L}+))*|o que [^:]{0,30}|(?:ser[aá] (?:um )?)?diferencia(?:l|is)|desej[aá]vel)\s*(?::|$)\s*/iu;
+
 function linhasQuePedem(vaga: string) {
   let valendo = true;
   return vaga
-    .split(/\n+|(?<=\p{Ll}{2}[.;!?])\s+(?=\p{Lu})/u)
+    .split(/\n+|(?<=[\p{Ll}\p{Lu}\d)]{2}[.;!?])\s+(?=\p{Lu})/u)
     .map((l) => l.replace(/^[\s•●▪·*✓✔➢\-–—]+/, '').trim())
     .filter((linha) => {
       if (NAO_E_PEDIDO.test(linha)) valendo = false;
       else if (E_PEDIDO.test(linha)) valendo = true;
       return linha && valendo && !BENEFICIO.test(linha);
-    });
+    })
+    .map((linha) => linha.replace(ROTULO, ''))
+    .filter(Boolean);
+}
+
+const FECHO =
+  /\s+(?:completo|completa|conclu[ií]d[oa]|cursando|em andamento|b[aá]sic[oa]|intermedi[aá]ri[oa]|avan[cç]ad[oa]|desej[aá]vel|obrigat[oó]ri[oa]|(?:é|ser[aá]) .+)$/i;
+
+/** O nome como a vaga escreveu, quando ele diz mais do que a lista: "CNH B", "Curso técnico em enfermagem". */
+function nomeInteiro(nome: string, linha: string) {
+  if (nome === 'CNH')
+    return /\bCNH(?: (?:categoria )?["']?[A-E]{1,2}\b)?/.exec(linha)?.[0].replace(/categoria |["']/g, '') ?? nome;
+  if (nome === 'Curso técnico') {
+    const area = /t[eé]cnic[oa] (?:completo )?em ([\p{L} ]+)/iu
+      .exec(linha)?.[1]
+      ?.replace(FECHO, '')
+      .split(/ e | ou /)[0];
+    return area ? `Curso técnico em ${area.trim()}` : nome;
+  }
+  return nome;
 }
 
 /** O que a vaga pede e dá para reconhecer sem adivinhar: nomes conhecidos, siglas e o que vem depois de "experiência com". */
@@ -84,9 +109,9 @@ export function acharPedidos(vaga: string): Pedido[] {
     for (const termo of TERMOS) {
       if (!aparece(termo, linha, limpa)) continue;
       const i = Math.min(...termo.formas.map((f) => limpa.indexOf(f)).filter((x) => x >= 0));
-      daLinha.push({ nome: termo.nome, linha, lugar: termo.lugar, onde: n * 1000 + i });
+      daLinha.push({ nome: nomeInteiro(termo.nome, linha), linha, lugar: termo.lugar, termo, onde: n * 1000 + i });
     }
-    const formas = daLinha.flatMap((p) => [p.nome, ...(TERMOS.find((t) => t.nome === p.nome)?.formas ?? [])]);
+    const formas = daLinha.flatMap((p) => [p.nome, ...(p.termo?.formas ?? [])]);
     const cobertas = new Set(formas.flatMap((f) => quePesam(f).map(raiz)));
 
     for (const m of linha.matchAll(/(?<![\p{L}\d])[A-Z][A-Z0-9]{1,5}(?:-\d+)?(?![\p{L}\d])/gu)) {
@@ -101,7 +126,8 @@ export function acharPedidos(vaga: string): Pedido[] {
       for (const pedaco of gatilho[1]!.split(/,|;|:|\/|\(|\)|\.\s|\.$|\s(?:e|ou|e\/ou|para|que|como|será|é)\s/u)) {
         const nome = (GATILHO.exec(pedaco)?.[1] ?? pedaco)
           .trim()
-          .replace(/^(?:com|em|no|na|nos|nas|de|do|da|dos|das|a|o|as|os)\s+/i, '');
+          .replace(/^(?:com|em|no|na|nos|nas|de|do|da|dos|das|a|o|as|os)\s+/i, '')
+          .replace(FECHO, '');
         const pesam = quePesam(nome);
         if (
           pesam.length === 0 ||
@@ -131,7 +157,7 @@ export function acharPedidos(vaga: string): Pedido[] {
       vistos.add(chave);
       return true;
     })
-    .map(({ nome, linha, lugar }) => ({ nome, linha, lugar }));
+    .map(({ onde: _, ...pedido }) => pedido);
 }
 
 export function comparar(vaga: string, curriculo: string): Comparacao {
@@ -140,8 +166,8 @@ export function comparar(vaga: string, curriculo: string): Comparacao {
   const raizes = new Set(palavras(texto).map(raiz));
   const resultado: Comparacao = { tem: [], falta: [] };
   for (const pedido of acharPedidos(vaga)) {
-    const termo = TERMOS.find((t) => t.nome === pedido.nome);
-    const achou = (termo && aparece(termo, texto, limpo)) || quePesam(pedido.nome).every((p) => raizes.has(raiz(p)));
+    const achou =
+      (pedido.termo && aparece(pedido.termo, texto, limpo)) || quePesam(pedido.nome).every((p) => raizes.has(raiz(p)));
     resultado[achou ? 'tem' : 'falta'].push(pedido);
   }
   return resultado;

@@ -2,16 +2,28 @@ import { comparar, VAGA_DE_EXEMPLO, type Pedido } from '../analise/vaga';
 import type { Lugar } from '../analise/termos';
 import type { Parte } from '../leitura/tipos';
 import { achar, botao, copiar, criar } from './dom';
-import { fraseEmTexto, fraseNova } from './lacunas';
+import { fraseEmTexto, fraseNova, vazias } from './lacunas';
 
 const emLista = (itens: string[]) => (itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}` : (itens[0] ?? ''));
+
+const emMinuscula = (nome: string) => (/^\p{Lu}\p{Ll}/u.test(nome) ? nome.charAt(0).toLowerCase() + nome.slice(1) : nome);
 
 /** Cada coisa no seu lugar. O que é jeito de trabalhar só convence contado dentro de um trabalho. */
 const LUGARES: [Lugar, (nomes: string[]) => Parte[][]][] = [
   ['habilidades', (nomes) => [[`Habilidades: ${nomes.join(', ')}.`]]],
   ['formacao', (nomes) => [[`Formação: ${nomes.join(', ')}, `, { falta: 'curso, escola e ano' }, '.']]],
   ['idiomas', (nomes) => nomes.map((nome) => [`Idiomas: ${nome}, `, { falta: 'nível' }, '.'])],
-  ['experiencia', (nomes) => nomes.map((nome) => [`Experiência: ${nome}, `, { falta: 'onde e o que você fez' }, '.'])],
+  [
+    'experiencia',
+    (nomes) =>
+      nomes.map((nome) => [
+        `Trabalhei com ${emMinuscula(nome)} em `,
+        { falta: 'qual empresa' },
+        ': ',
+        { falta: 'o que você fez' },
+        '.',
+      ]),
+  ],
 ];
 
 /** O texto da vaga de um lado, o currículo do outro. Compara palavra com palavra, tudo na página. */
@@ -90,8 +102,12 @@ export class Vaga {
         return nomes.length > 0 ? montar(nomes) : [];
       });
       pronto.hidden = linhas.length === 0;
-      const quem: HTMLButtonElement = botao('ligacao', 'Copiar', () => void copiar(quem, linhas.map(fraseEmTexto).join('\n')));
-      pronto.replaceChildren(criar('p', 'rotulo', 'Acrescente no currículo'), ...linhas.map(fraseNova), quem);
+      const quem: HTMLButtonElement = botao(
+        'ligacao',
+        'Copiar',
+        () => void copiar(quem, linhas.map(fraseEmTexto).join('\n'), linhas.flatMap(vazias).length),
+      );
+      pronto.replaceChildren(criar('p', 'rotulo', 'Acrescente no currículo'), ...linhas.map((l) => fraseNova(l)), quem);
     };
 
     const itens = falta.map((pedido) => {
