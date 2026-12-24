@@ -9,6 +9,8 @@ const criar = <K extends keyof SVGElementTagNameMap>(nome: K, classe: string) =>
 
 interface Passo {
   trecho: Trecho;
+  /** Risco forte embaixo do que foi lido. O fio fino entre um trecho e outro é só o pulo do olho. */
+  risco: SVGLineElement;
   /** Distância percorrida quando o olho termina este trecho. */
   fim: number;
 }
@@ -49,14 +51,22 @@ export class Caminho {
         const base = trecho.y + trecho.altura + 2;
         andar(trecho.x, base);
         andar(trecho.x + trecho.largura, base);
-        passos.push({ trecho, fim: total });
+        const risco = criar('line', 'lida');
+        risco.setAttribute('x1', String(trecho.x));
+        risco.setAttribute('x2', String(trecho.x + trecho.largura));
+        risco.setAttribute('y1', String(base));
+        risco.setAttribute('y2', String(base));
+        risco.style.visibility = 'hidden';
+        passos.push({ trecho, risco, fim: total });
       }
       const linha = criar('path', 'rastro');
       linha.setAttribute('d', pontos.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(''));
       linha.style.strokeDasharray = `${total} ${total}`;
       const olho = criar('circle', 'olho');
       olho.setAttribute('r', '5');
-      folha.replaceChildren(criar('g', 'marcas'), linha, olho);
+      const riscos = criar('g', 'riscos');
+      riscos.append(...passos.map((p) => p.risco));
+      folha.replaceChildren(linha, riscos, criar('g', 'sumidos'), criar('g', 'marcas'), olho);
       return { linha, olho, passos, pontos, total };
     });
   }
@@ -78,7 +88,9 @@ export class Caminho {
         l.olho.setAttribute('cy', String(y));
         l.olho.style.opacity = aqui > 0 && aqui < l.total ? '1' : '0';
         while (avisados[i]! < l.passos.length && l.passos[avisados[i]!]!.fim <= aqui + 0.01) {
-          aoLer(l.passos[avisados[i]!]!.trecho);
+          const { trecho, risco } = l.passos[avisados[i]!]!;
+          risco.style.visibility = 'visible';
+          aoLer(trecho);
           avisados[i]!++;
         }
       });
@@ -97,6 +109,35 @@ export class Caminho {
         else pronto();
       };
       this.quadro = requestAnimationFrame(passo);
+    });
+  }
+
+  /** Etiqueta no que está à vista na página e não chegou no texto. */
+  apontarSumidos(trechos: Trecho[]) {
+    this.folhas.forEach((folha, pagina) => {
+      folha.querySelector('.sumidos')?.replaceChildren(
+        ...trechos
+          .filter((t) => t.pagina === pagina)
+          .flatMap((t) => {
+            const caixa = criar('rect', 'sumido');
+            const etiqueta = criar('rect', 'etiqueta');
+            const texto = criar('text', 'sumiu');
+            const [topo, alto] = [t.y - 4.5, t.altura + 9];
+            for (const [no, x, largura] of [
+              [caixa, t.x - 4, t.largura + 8],
+              [etiqueta, t.x + t.largura + 4, 47],
+            ] as const) {
+              no.setAttribute('x', String(x));
+              no.setAttribute('y', String(topo));
+              no.setAttribute('width', String(largura));
+              no.setAttribute('height', String(alto));
+            }
+            texto.setAttribute('x', String(t.x + t.largura + 27.5));
+            texto.setAttribute('y', String(topo + alto / 2 + 4.4));
+            texto.textContent = 'sumiu';
+            return [caixa, etiqueta, texto];
+          }),
+      );
     });
   }
 
